@@ -37,6 +37,7 @@
 #include <dialogs/dialog_plot_schematic.h>
 #include <dialogs/dialog_symbol_remap.h>
 #include <dialogs/dialog_assign_netclass.h>
+#include <dialogs/dialog_create_bus_alias.h>
 #include <dialogs/dialog_update_from_pcb.h>
 #include <dialogs/hotkey_cycle_popup.h>
 #include <dialogs/dialog_increment_annotations_base.h>
@@ -54,6 +55,7 @@
 #include <project/net_settings.h>
 #include <project_sch.h>
 #include <settings/color_settings.h>
+#include <settings/settings_manager.h>
 #include <richio.h>
 #include <sch_design_block_pane.h>
 #include <sch_edit_frame.h>
@@ -69,6 +71,7 @@
 #include <sch_table.h>
 #include <sch_tablecell.h>
 #include <sch_commit.h>
+#include <bus_alias.h>
 #include <sim/simulator_frame.h>
 #include <symbol_library_manager.h>
 #include <symbol_viewer_frame.h>
@@ -1330,6 +1333,86 @@ int SCH_EDITOR_CONTROL::AssignNetclass( const TOOL_EVENT& aEvent )
     }
 
     highlightNet( m_toolMgr, CLEAR );
+    return 0;
+}
+
+
+int SCH_EDITOR_CONTROL::CreateBusAlias( const TOOL_EVENT& aEvent )
+{
+    SCH_SELECTION_TOOL* selectionTool = m_toolMgr->GetTool<SCH_SELECTION_TOOL>();
+
+    if( !selectionTool )
+        return 0;
+
+    const SCH_SHEET_PATH path = m_frame->GetCurrentSheet();
+
+    std::set<wxString>    memberSet;
+    std::vector<wxString> members;
+
+    const auto addMember =
+            [&]( const auto& aConn ) -> bool
+            {
+                if( !aConn.Driver()
+                    || CONNECTION_SUBGRAPH::GetDriverPriority( aConn.Driver() )
+                               < CONNECTION_SUBGRAPH::PRIORITY::SHEET_PIN )
+                {
+                    m_frame->ShowInfoBarError( _( "All selected nets must be labeled." ) );
+                    return false;
+                }
+
+                if( aConn.IsBus() )
+                {
+                    m_frame->ShowInfoBarError( _( "Select individual labeled nets, not a bus." ) );
+                    return false;
+                }
+
+                wxString name = UnescapeString( aConn.LocalName() ).Strip( wxString::both );
+
+                if( !name.IsEmpty() && memberSet.insert( name ).second )
+                    members.push_back( name );
+
+                return true;
+            };
+
+    for( EDA_ITEM* item : selectionTool->GetSelection() )
+    {
+        SCH_ITEM* schItem = static_cast<SCH_ITEM*>( item );
+
+        if( const SCH_CONNECTION* connection = schItem->Connection( &path ) )
+        {
+            if( !addMember( *connection ) )
+                return 0;
+        }
+    }
+
+    if( members.size() < 2 )
+    {
+        m_frame->ShowInfoBarError( _( "Select at least two labeled nets." ) );
+        return 0;
+    }
+
+    DIALOG_CREATE_BUS_ALIAS dlg( m_frame, members );
+
+    if( dlg.ShowModal() != wxID_OK )
+        return 0;
+
+    std::shared_ptr<BUS_ALIAS> alias = std::make_shared<BUS_ALIAS>();
+    alias->SetName( dlg.GetAliasName() );
+    alias->SetMembers( members );
+
+    m_frame->Schematic().AddBusAlias( alias );
+    m_frame->OnModify();
+    Pgm().GetSettingsManager().SaveProject();
+
+    if( dlg.GetPlaceLabel() )
+    {
+        wxString aliasName = EscapeString( alias->GetName(), CTX_NETNAME );
+        aliasName.Replace( wxT( " " ), wxT( "\\ " ) );
+
+        m_toolMgr->PostAction<wxString*>( SCH_ACTIONS::placeLabel,
+                                          new wxString( wxT( "{" ) + aliasName + wxT( "}" ) ) );
+    }
+
     return 0;
 }
 
@@ -3550,6 +3633,7 @@ void SCH_EDITOR_CONTROL::setTransitions()
     Go( &SCH_EDITOR_CONTROL::UpdateNetHighlighting,   SCH_ACTIONS::updateNetHighlighting.MakeEvent() );
 
     Go( &SCH_EDITOR_CONTROL::AssignNetclass,          SCH_ACTIONS::assignNetclass.MakeEvent() );
+    Go( &SCH_EDITOR_CONTROL::CreateBusAlias,          SCH_ACTIONS::createBusAlias.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::FindNetInInspector,      SCH_ACTIONS::findNetInInspector.MakeEvent() );
 
     Go( &SCH_EDITOR_CONTROL::Undo,                    ACTIONS::undo.MakeEvent() );
