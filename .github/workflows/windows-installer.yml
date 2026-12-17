@@ -88,14 +88,25 @@ jobs:
           $vcpkgCommit = (Select-String -Path "$env:KB\build.ps1" -Pattern '^\$vcpkgCommit = "([0-9a-f]+)"').Matches[0].Groups[1].Value
           $manifest = Get-FileHash "$env:KB\.build\kicad\vcpkg.json"
           $cfg = Get-FileHash "$env:KB\.build\kicad\vcpkg-configuration.json"
-          "VCPKG_KEY=vcpkg-win-x64-$vcpkgCommit-$($manifest.Hash.Substring(0,16))-$($cfg.Hash.Substring(0,16))" >> $env:GITHUB_ENV
+          "VCPKG_KEY=vcpkg-v2-win-x64-$vcpkgCommit-$($manifest.Hash.Substring(0,16))-$($cfg.Hash.Substring(0,16))" >> $env:GITHUB_ENV
 
+      # Cache keys are immutable: an entry saved while C:\vcpkg-cache was still empty
+      # (a run that failed before vcpkg ran) would pin an empty cache forever, which
+      # is what happened to the v1 keys.  Only non-empty, changed caches are saved.
       - name: Restore vcpkg binary cache
+        id: vcpkg-restore
         uses: actions/cache/restore@v4
         with:
           path: C:\vcpkg-cache
           key: ${{ env.VCPKG_KEY }}
-          restore-keys: vcpkg-win-x64-
+          restore-keys: vcpkg-v2-win-x64-
+
+      - name: Count restored vcpkg packages
+        shell: pwsh
+        run: |
+          $n = @(Get-ChildItem C:\vcpkg-cache -Recurse -Filter *.zip -ErrorAction SilentlyContinue).Count
+          Write-Host "vcpkg binary cache: $n package(s) restored"
+          "VCPKG_RESTORED=$n" >> $env:GITHUB_ENV
 
       - name: Init builder tools
         working-directory: ${{ env.KB }}
@@ -130,8 +141,17 @@ jobs:
           .\build.ps1 -Build -BuildConfigName kicad-mixy -Arch x64
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
+      - name: Check vcpkg binary cache
+        id: vcpkg-check
+        if: always() && steps.vcpkg-restore.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $n = @(Get-ChildItem C:\vcpkg-cache -Recurse -Filter *.zip -ErrorAction SilentlyContinue).Count
+          Write-Host "vcpkg binary cache: $n package(s) (restored $env:VCPKG_RESTORED)"
+          "grew=$([int]($n -gt [int]$env:VCPKG_RESTORED))" >> $env:GITHUB_OUTPUT
+
       - name: Save vcpkg binary cache
-        if: always()
+        if: always() && steps.vcpkg-check.outputs.grew == '1'
         uses: actions/cache/save@v4
         with:
           path: C:\vcpkg-cache
