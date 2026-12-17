@@ -77,6 +77,10 @@ public:
 
     void ExcludeMarker();
 
+    /// Exclude or restore \a aMarkers and refresh the list, counts and canvas.
+    void SetMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded,
+                             const wxString& aComment = wxEmptyString );
+
 private:
     int getSeverities();
     void updateDisplayedCounts();
@@ -85,8 +89,7 @@ private:
     /// See DIALOG_ERC::contextTargets(); only used for the violations tree.
     std::vector<RC_TREE_NODE*> contextTargets( RC_TREE_NODE* aNode );
     void showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets );
-    void setMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded,
-                             const wxString& aComment = wxEmptyString );
+
 
     bool TransferDataToWindow() override;
 

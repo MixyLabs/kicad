@@ -469,6 +469,10 @@ public:
     static TOOL_ACTION removeUnusedPads;
 
     static TOOL_ACTION runDRC;
+    static TOOL_ACTION unexcludeMarkers;
+    static TOOL_ACTION showMarkerInDRC;
+    static TOOL_ACTION inspectMarker;
+    static TOOL_ACTION fixMarker;
     static TOOL_ACTION drcRuleEditor;
 
     static TOOL_ACTION editFpInFpEditor;

@@ -464,6 +464,31 @@ TOOL_ACTION PCB_ACTIONS::runDRC( TOOL_ACTION_ARGS()
         .Tooltip( _( "Show the design rules checker window" ) )
         .Icon( BITMAPS::erc ) );
 
+TOOL_ACTION PCB_ACTIONS::unexcludeMarkers( TOOL_ACTION_ARGS()
+        .Name( "pcbnew.DRCTool.unexcludeMarkers" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Remove Marker Exclusion" ) )
+        .Tooltip( _( "Restore the selected excluded violations" ) ) );
+
+TOOL_ACTION PCB_ACTIONS::showMarkerInDRC( TOOL_ACTION_ARGS()
+        .Name( "pcbnew.DRCTool.showMarkerInDRC" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Show in Design Rules Checker" ) )
+        .Tooltip( _( "Open the design rules checker window at the selected violation" ) )
+        .Icon( BITMAPS::erc ) );
+
+TOOL_ACTION PCB_ACTIONS::inspectMarker( TOOL_ACTION_ARGS()
+        .Name( "pcbnew.DRCTool.inspectMarker" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Inspect Violation" ) )
+        .Tooltip( _( "Show the clearance or constraint resolution behind the selected violation" ) ) );
+
+TOOL_ACTION PCB_ACTIONS::fixMarker( TOOL_ACTION_ARGS()
+        .Name( "pcbnew.DRCTool.fixMarker" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Fix Violation" ) )
+        .Tooltip( _( "Run the command that resolves the selected violation" ) ) );
+
 // PCB_DESIGN_BLOCK_CONTROL
 TOOL_ACTION PCB_ACTIONS::placeDesignBlock( TOOL_ACTION_ARGS()
         .Name( "pcbnew.InteractiveDrawing.placeDesignBlock" )

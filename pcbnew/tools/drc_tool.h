@@ -40,6 +40,7 @@ class DIALOG_DRC_RULE_EDITOR;
 class DRC_ITEM;
 class WX_PROGRESS_REPORTER;
 class DRC_ENGINE;
+class PCB_MARKER;
 
 
 class DRC_TOOL : public PCB_TOOL_BASE
@@ -47,6 +48,9 @@ class DRC_TOOL : public PCB_TOOL_BASE
 public:
     DRC_TOOL();
     ~DRC_TOOL();
+
+    /// @copydoc TOOL_INTERACTIVE::Init()
+    bool Init() override;
 
     /// @copydoc TOOL_INTERACTIVE::Reset()
     void Reset( RESET_REASON aReason ) override;
@@ -103,6 +107,16 @@ public:
     void CrossProbe( const PCB_MARKER* aMarker );
 
     int ExcludeMarker( const TOOL_EVENT& aEvent );
+    int UnexcludeMarkers( const TOOL_EVENT& aEvent );
+    int ShowMarkerInDRC( const TOOL_EVENT& aEvent );
+    int InspectMarker( const TOOL_EVENT& aEvent );
+    int FixMarker( const TOOL_EVENT& aEvent );
+
+    /**
+     * Exclude or restore \a aMarkers, keeping the board's stored exclusions, the canvas and an
+     * open DRC dialog in sync.
+     */
+    void SetMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded );
 
     wxString FixDRCErrorMenuText( const std::shared_ptr<RC_ITEM>& aDRCItem );
     void FixDRCError( const std::shared_ptr<RC_ITEM>& aDRCItem );
@@ -115,6 +129,8 @@ private:
      * Update needed pointers from the one pointer which is known not to change.
      */
     void updatePointers( bool aDRCWasCancelled );
+
+    std::vector<PCB_MARKER*> selectedMarkers();
 
     EDA_UNITS userUnits() const { return m_editFrame->GetUserUnits(); }
 

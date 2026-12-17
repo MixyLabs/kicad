@@ -28,6 +28,8 @@
 #include <tools/zone_filler_tool.h>
 #include <tools/pcb_selection_tool.h>
 #include <tools/drc_tool.h>
+#include <tools/board_inspection_tool.h>
+#include <pcb_marker.h>
 #include <kiface_base.h>
 #include <dialog_drc.h>
 #include <footprint.h>
@@ -55,6 +57,78 @@ DRC_TOOL::DRC_TOOL() :
 
 DRC_TOOL::~DRC_TOOL()
 {
+}
+
+
+bool DRC_TOOL::Init()
+{
+    PCB_SELECTION_TOOL* selTool = m_toolMgr->GetTool<PCB_SELECTION_TOOL>();
+
+    if( !selTool )
+        return true;
+
+    auto markerSelection =
+            []( const SELECTION& aSel )
+            {
+                return aSel.GetSize() > 0 && aSel.OnlyContains( { PCB_MARKER_T } );
+            };
+
+    auto hasExclusionState =
+            [markerSelection]( bool aExcluded )
+            {
+                return [markerSelection, aExcluded]( const SELECTION& aSel )
+                       {
+                           if( !markerSelection( aSel ) )
+                               return false;
+
+                           for( EDA_ITEM* item : aSel )
+                           {
+                               if( static_cast<PCB_MARKER*>( item )->IsExcluded() == aExcluded )
+                                   return true;
+                           }
+
+                           return false;
+                       };
+            };
+
+    auto singleMarker =
+            []( const SELECTION& aSel )
+            {
+                return aSel.GetSize() == 1 && aSel.Front()->Type() == PCB_MARKER_T;
+            };
+
+    auto canInspect =
+            [this, singleMarker]( const SELECTION& aSel )
+            {
+                if( !singleMarker( aSel ) )
+                    return false;
+
+                BOARD_INSPECTION_TOOL* inspTool = m_toolMgr->GetTool<BOARD_INSPECTION_TOOL>();
+                PCB_MARKER*            marker = static_cast<PCB_MARKER*>( aSel.Front() );
+
+                return inspTool && !inspTool->InspectDRCErrorMenuText( marker->GetRCItem() ).IsEmpty();
+            };
+
+    auto canFix =
+            [this, singleMarker]( const SELECTION& aSel )
+            {
+                if( !singleMarker( aSel ) )
+                    return false;
+
+                PCB_MARKER* marker = static_cast<PCB_MARKER*>( aSel.Front() );
+                return !FixDRCErrorMenuText( marker->GetRCItem() ).IsEmpty();
+            };
+
+    CONDITIONAL_MENU& menu = selTool->GetToolMenu().GetMenu();
+
+    menu.AddItem( ACTIONS::excludeMarker,            hasExclusionState( false ), 0 );
+    menu.AddItem( PCB_ACTIONS::unexcludeMarkers,     hasExclusionState( true ), 0 );
+    menu.AddItem( PCB_ACTIONS::showMarkerInDRC,      singleMarker, 0 );
+    menu.AddItem( PCB_ACTIONS::inspectMarker,        canInspect, 0 );
+    menu.AddItem( PCB_ACTIONS::fixMarker,            canFix, 0 );
+    menu.AddSeparator( markerSelection, 0 );
+
+    return true;
 }
 
 
@@ -286,10 +360,138 @@ void DRC_TOOL::CrossProbe( const PCB_MARKER* aMarker )
 }
 
 
+std::vector<PCB_MARKER*> DRC_TOOL::selectedMarkers()
+{
+    std::vector<PCB_MARKER*> markers;
+    PCB_SELECTION_TOOL*      selTool = m_toolMgr->GetTool<PCB_SELECTION_TOOL>();
+
+    if( !selTool )
+        return markers;
+
+    for( EDA_ITEM* item : selTool->GetSelection() )
+    {
+        if( item->Type() == PCB_MARKER_T )
+            markers.push_back( static_cast<PCB_MARKER*>( item ) );
+    }
+
+    return markers;
+}
+
+
+void DRC_TOOL::SetMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded )
+{
+    if( aMarkers.empty() )
+        return;
+
+    if( m_drcDialog )
+    {
+        m_drcDialog->SetMarkersExcluded( aMarkers, aExcluded );
+        return;
+    }
+
+    BOARD_DESIGN_SETTINGS& bds = m_pcb->GetDesignSettings();
+    bool                   ratsnestChanged = false;
+
+    for( PCB_MARKER* marker : aMarkers )
+    {
+        marker->SetExcluded( aExcluded );
+
+        wxString serialized = marker->SerializeToString();
+
+        if( aExcluded )
+        {
+            bds.m_DrcExclusions.insert( serialized );
+            bds.m_DrcExclusionComments[serialized] = wxEmptyString;
+        }
+        else
+        {
+            bds.m_DrcExclusions.erase( serialized );
+            bds.m_DrcExclusionComments.erase( serialized );
+        }
+
+        if( marker->GetRCItem()->GetErrorCode() == DRCE_UNCONNECTED_ITEMS )
+            ratsnestChanged = true;
+        else
+            m_editFrame->GetCanvas()->GetView()->Update( marker );
+    }
+
+    if( ratsnestChanged )
+    {
+        m_pcb->UpdateRatsnestExclusions();
+        m_editFrame->GetCanvas()->RedrawRatsnest();
+    }
+
+    m_editFrame->GetCanvas()->Refresh();
+    m_editFrame->OnModify();
+}
+
+
 int DRC_TOOL::ExcludeMarker( const TOOL_EVENT& aEvent )
 {
-    if( m_drcDialog )
+    std::vector<PCB_MARKER*> markers;
+
+    for( PCB_MARKER* marker : selectedMarkers() )
+    {
+        if( !marker->IsExcluded() )
+            markers.push_back( marker );
+    }
+
+    // Markers picked on the canvas take precedence; otherwise act on the dialog's selection.
+    if( !markers.empty() )
+        SetMarkersExcluded( markers, true );
+    else if( m_drcDialog )
         m_drcDialog->ExcludeMarker();
+
+    return 0;
+}
+
+
+int DRC_TOOL::UnexcludeMarkers( const TOOL_EVENT& aEvent )
+{
+    std::vector<PCB_MARKER*> markers;
+
+    for( PCB_MARKER* marker : selectedMarkers() )
+    {
+        if( marker->IsExcluded() )
+            markers.push_back( marker );
+    }
+
+    SetMarkersExcluded( markers, false );
+    return 0;
+}
+
+
+int DRC_TOOL::ShowMarkerInDRC( const TOOL_EVENT& aEvent )
+{
+    std::vector<PCB_MARKER*> markers = selectedMarkers();
+
+    if( markers.size() == 1 )
+        CrossProbe( markers.front() );
+
+    return 0;
+}
+
+
+int DRC_TOOL::InspectMarker( const TOOL_EVENT& aEvent )
+{
+    std::vector<PCB_MARKER*> markers = selectedMarkers();
+
+    if( markers.size() == 1 )
+    {
+        if( BOARD_INSPECTION_TOOL* inspTool = m_toolMgr->GetTool<BOARD_INSPECTION_TOOL>() )
+            inspTool->InspectDRCError( markers.front()->GetRCItem() );
+    }
+
+    return 0;
+}
+
+
+int DRC_TOOL::FixMarker( const TOOL_EVENT& aEvent )
+{
+    std::vector<PCB_MARKER*> markers = selectedMarkers();
+
+    if( markers.size() == 1 )
+        FixDRCError( markers.front()->GetRCItem() );
 
     return 0;
 }
@@ -457,6 +659,10 @@ void DRC_TOOL::setTransitions()
     Go( &DRC_TOOL::PrevMarker,                 ACTIONS::prevMarker.MakeEvent() );
     Go( &DRC_TOOL::NextMarker,                 ACTIONS::nextMarker.MakeEvent() );
     Go( &DRC_TOOL::ExcludeMarker,              ACTIONS::excludeMarker.MakeEvent() );
+    Go( &DRC_TOOL::UnexcludeMarkers,           PCB_ACTIONS::unexcludeMarkers.MakeEvent() );
+    Go( &DRC_TOOL::ShowMarkerInDRC,            PCB_ACTIONS::showMarkerInDRC.MakeEvent() );
+    Go( &DRC_TOOL::InspectMarker,              PCB_ACTIONS::inspectMarker.MakeEvent() );
+    Go( &DRC_TOOL::FixMarker,                  PCB_ACTIONS::fixMarker.MakeEvent() );
     Go( &DRC_TOOL::CrossProbe,                 EVENTS::PointSelectedEvent );
     Go( &DRC_TOOL::CrossProbe,                 EVENTS::SelectedEvent );
 }

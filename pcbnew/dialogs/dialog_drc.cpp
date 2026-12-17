@@ -1295,7 +1295,7 @@ std::vector<RC_TREE_NODE*> DIALOG_DRC::contextTargets( RC_TREE_NODE* aNode )
 }
 
 
-void DIALOG_DRC::setMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded,
+void DIALOG_DRC::SetMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded,
                                      const wxString& aComment )
 {
     bool ratsnestChanged = false;
@@ -1386,7 +1386,7 @@ void DIALOG_DRC::showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets )
     switch( GetPopupMenuSelectionFromUser( menu ) )
     {
     case ID_EXCLUDE:
-        setMarkersExcluded( included, true );
+        SetMarkersExcluded( included, true );
         break;
 
     case ID_EXCLUDE_WITH_COMMENT:
@@ -1395,13 +1395,13 @@ void DIALOG_DRC::showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets )
                                   true );
 
         if( dlg.ShowModal() != wxID_CANCEL )
-            setMarkersExcluded( included, true, dlg.GetValue() );
+            SetMarkersExcluded( included, true, dlg.GetValue() );
 
         break;
     }
 
     case ID_REMOVE_EXCLUSION:
-        setMarkersExcluded( excluded, false );
+        SetMarkersExcluded( excluded, false );
         break;
 
     default:
@@ -1436,7 +1436,7 @@ void DIALOG_DRC::ExcludeMarker()
         }
 
         if( !markers.empty() )
-            setMarkersExcluded( markers, true );
+            SetMarkersExcluded( markers, true );
 
         return;
     }
