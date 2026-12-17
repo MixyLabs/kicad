@@ -304,7 +304,7 @@ std::vector<LABEL_EDIT> BUS_SIGNATURE_CHANGER::Plan( const wxString& aPrefix,
             wxString dropped;
 
             for( size_t bit = newBits.size(); bit < oldBits.size(); ++bit )
-                dropped += ( dropped.IsEmpty() ? wxString() : wxS( ", " ) )
+                dropped += ( dropped.IsEmpty() ? wxString() : wxString( wxS( ", " ) ) )
                            + UnescapeString( fullMemberName( escOldPrefix, oldBits[bit] ) );
 
             aWarnings->Add( wxString::Format( _( "%s no longer belong to the bus; their labels "
@@ -411,7 +411,7 @@ std::vector<LABEL_EDIT> BUS_SIGNATURE_CHANGER::Plan( const wxString& aPrefix,
                 edit.note.Clear();
 
                 for( const wxString& note : bus.notes )
-                    edit.note += ( edit.note.IsEmpty() ? wxString() : wxS( "; " ) ) + note;
+                    edit.note += ( edit.note.IsEmpty() ? wxString() : wxString( wxS( "; " ) ) ) + note;
             };
 
     for( const BUS_SIGNATURE_MEMBER& member : aMembers )
