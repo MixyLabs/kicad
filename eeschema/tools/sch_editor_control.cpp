@@ -1054,7 +1054,7 @@ int SCH_EDITOR_CONTROL::SimTune( const TOOL_EVENT& aEvent )
 static VECTOR2D CLEAR;
 
 
-static bool highlightNet( TOOL_MANAGER* aToolMgr, const VECTOR2D& aPosition )
+static bool highlightNet( TOOL_MANAGER* aToolMgr, const VECTOR2D& aPosition, bool aAdditive = false )
 {
     SCH_EDIT_FRAME*     editFrame     = static_cast<SCH_EDIT_FRAME*>( aToolMgr->GetToolHolder() );
     SCH_SELECTION_TOOL* selTool       = aToolMgr->GetTool<SCH_SELECTION_TOOL>();
@@ -1109,6 +1109,10 @@ static bool highlightNet( TOOL_MANAGER* aToolMgr, const VECTOR2D& aPosition )
         editFrame->SetHighlightedConnection( wxEmptyString );
         editorControl->SetHighlightBusMembers( false );
     }
+    else if( aAdditive && !editFrame->GetHighlightedConnection().IsEmpty() )
+    {
+        editFrame->ToggleAdditionalHighlightedConnection( connName );
+    }
     else
     {
         NET_NAVIGATOR_ITEM_DATA itemData( editFrame->GetCurrentSheet(), item );
@@ -1142,7 +1146,7 @@ int SCH_EDITOR_CONTROL::HighlightNet( const TOOL_EVENT& aEvent )
     KIGFX::VIEW_CONTROLS* controls = getViewControls();
     VECTOR2D              cursorPos = controls->GetCursorPosition( !aEvent.DisableGridSnapping() );
 
-    highlightNet( m_toolMgr, cursorPos );
+    highlightNet( m_toolMgr, cursorPos, aEvent.IsAction( &SCH_ACTIONS::toggleNetInHighlight ) );
 
     return 0;
 }
@@ -1463,14 +1467,22 @@ int SCH_EDITOR_CONTROL::UpdateNetHighlighting( const TOOL_EVENT& aEvent )
     const SCH_SHEET_PATH& sheetPath = m_frame->GetCurrentSheet();
     SCH_SCREEN*           screen = m_frame->GetCurrentSheet().LastScreen();
     CONNECTION_GRAPH*     connectionGraph = m_frame->Schematic().ConnectionGraph();
-    wxString              selectedName = m_frame->GetHighlightedConnection();
+    std::vector<wxString> selectedNames;
+
+    if( !m_frame->GetHighlightedConnection().IsEmpty() )
+    {
+        selectedNames.push_back( m_frame->GetHighlightedConnection() );
+
+        for( const wxString& extra : m_frame->GetAdditionalHighlightedConnections() )
+            selectedNames.push_back( extra );
+    }
 
     std::set<wxString>     connNames;
     std::vector<EDA_ITEM*> itemsToRedraw;
 
     wxCHECK( screen && connectionGraph, 0 );
 
-    if( !selectedName.IsEmpty() )
+    for( const wxString& selectedName : selectedNames )
     {
         connNames.emplace( selectedName );
 
@@ -1661,7 +1673,8 @@ int SCH_EDITOR_CONTROL::HighlightNetCursor( const TOOL_EVENT& aEvent )
     picker->SetClickHandler(
             [this]( const VECTOR2D& aPos )
             {
-                return highlightNet( m_toolMgr, aPos );
+                // Ctrl+click adds/removes nets for multi-net highlighting
+                return highlightNet( m_toolMgr, aPos, wxGetKeyState( WXK_CONTROL ) );
             } );
 
     m_toolMgr->RunAction( ACTIONS::pickerTool, &aEvent );
@@ -3627,6 +3640,7 @@ void SCH_EDITOR_CONTROL::setTransitions()
     Go( &SCH_EDITOR_CONTROL::SimTune,                 SCH_ACTIONS::simTune.MakeEvent() );
 
     Go( &SCH_EDITOR_CONTROL::HighlightNet,            SCH_ACTIONS::highlightNet.MakeEvent() );
+    Go( &SCH_EDITOR_CONTROL::HighlightNet,            SCH_ACTIONS::toggleNetInHighlight.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::ClearHighlight,          SCH_ACTIONS::clearHighlight.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::HighlightNetCursor,      SCH_ACTIONS::highlightNetTool.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::UpdateNetHighlighting,   EVENTS::SelectedItemsModified );

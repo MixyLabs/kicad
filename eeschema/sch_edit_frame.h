@@ -328,6 +328,21 @@ public:
     void DirtyHighlightedConnection() { m_highlightedConnChanged = true; }
 
     /**
+     * Nets highlighted in addition to the primary highlighted connection (multi-net
+     * highlighting).  Cleared whenever the primary highlight is cleared.
+     */
+    const std::set<wxString>& GetAdditionalHighlightedConnections() const
+    {
+        return m_additionalHighlightedConns;
+    }
+
+    /**
+     * Add \a aConnection to the highlighted nets, or remove it if it is already highlighted.
+     * With nothing highlighted yet, this behaves like SetHighlightedConnection().
+     */
+    void ToggleAdditionalHighlightedConnection( const wxString& aConnection );
+
+    /**
      * Check if we are ready to write a netlist file for the current schematic.
      *
      * Test for some issues (missing or duplicate references and sheet names).
@@ -1062,6 +1077,7 @@ private:
 
     SCHEMATIC*                  m_schematic;          ///< The currently loaded schematic
     wxString                    m_highlightedConn;    ///< The highlighted net or bus or empty string.
+    std::set<wxString>          m_additionalHighlightedConns; ///< Extra nets for multi-net highlight.
 
     wxPageSetupDialogData       m_pageSetupData;
     std::vector<std::unique_ptr<SCH_ITEM>> m_items_to_repeat;  ///< For the repeat-last-item cmd

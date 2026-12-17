@@ -2101,9 +2101,46 @@ void SCH_EDIT_FRAME::ShowChangedLanguage()
 }
 
 
+void SCH_EDIT_FRAME::ToggleAdditionalHighlightedConnection( const wxString& aConnection )
+{
+    if( aConnection.IsEmpty() )
+        return;
+
+    if( m_highlightedConn.IsEmpty() )
+    {
+        SetHighlightedConnection( aConnection );
+    }
+    else if( aConnection == m_highlightedConn )
+    {
+        // Removing the primary net: promote one of the others (if any) to primary.
+        std::set<wxString> others = m_additionalHighlightedConns;
+        wxString           next;
+
+        if( !others.empty() )
+        {
+            next = *others.begin();
+            others.erase( others.begin() );
+        }
+
+        SetHighlightedConnection( next );
+        m_additionalHighlightedConns = std::move( others );
+    }
+    else if( m_additionalHighlightedConns.erase( aConnection ) == 0 )
+    {
+        m_additionalHighlightedConns.insert( aConnection );
+    }
+}
+
+
 void SCH_EDIT_FRAME::UpdateNetHighlightStatus()
 {
-    if( !GetHighlightedConnection().IsEmpty() )
+    if( !GetHighlightedConnection().IsEmpty() && !m_additionalHighlightedConns.empty() )
+    {
+        SetStatusText( wxString::Format( _( "Highlighted nets: %s and %d more" ),
+                                         UnescapeString( GetHighlightedConnection() ),
+                                         (int) m_additionalHighlightedConns.size() ) );
+    }
+    else if( !GetHighlightedConnection().IsEmpty() )
     {
         SetStatusText( wxString::Format( _( "Highlighted net: %s" ),
                                          UnescapeString( GetHighlightedConnection() ) ) );
@@ -2575,6 +2612,10 @@ void SCH_EDIT_FRAME::SetHighlightedConnection( const wxString& aConnection, cons
     bool connectionChanged = aConnection != m_highlightedConn;
 
     m_highlightedConn = aConnection;
+
+    // A new primary highlight (or clearing it) starts a fresh multi-net highlight set.
+    if( connectionChanged )
+        m_additionalHighlightedConns.clear();
 
     if( connectionChanged || aForceNetNavigatorRefresh )
         RefreshNetNavigator( aSelection );

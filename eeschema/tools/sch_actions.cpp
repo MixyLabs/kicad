@@ -1045,6 +1045,15 @@ TOOL_ACTION SCH_ACTIONS::highlightNet( TOOL_ACTION_ARGS()
         .Tooltip( _( "Highlight net under cursor" ) )
         .Icon( BITMAPS::net_highlight_schematic ) );
 
+TOOL_ACTION SCH_ACTIONS::toggleNetInHighlight( TOOL_ACTION_ARGS()
+        .Name( "eeschema.EditorControl.toggleNetInHighlight" )
+        .Scope( AS_GLOBAL )
+        .DefaultHotkey( MD_CTRL + '`' )
+        .FriendlyName( _( "Add/Remove Net in Highlight" ) )
+        .Tooltip( _( "Add the net under the cursor to the highlighted nets, or remove it if it "
+                     "is already highlighted" ) )
+        .Icon( BITMAPS::net_highlight_schematic ) );
+
 TOOL_ACTION SCH_ACTIONS::clearHighlight( TOOL_ACTION_ARGS()
         .Name( "eeschema.EditorControl.clearHighlight" )
         .Scope( AS_GLOBAL )

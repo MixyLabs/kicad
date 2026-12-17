@@ -322,6 +322,7 @@ public:
 
     // Net highlighting
     static TOOL_ACTION highlightNet;
+    static TOOL_ACTION toggleNetInHighlight;
     static TOOL_ACTION clearHighlight;
     static TOOL_ACTION updateNetHighlighting;
     static TOOL_ACTION highlightNetTool;
