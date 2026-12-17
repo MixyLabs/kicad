@@ -43,6 +43,7 @@ private:
 private:
     UNIT_BINDER     m_hPitch;
     UNIT_BINDER     m_vPitch;
+    wxCheckBox*     m_checkAutoConnect;
 };
 
 

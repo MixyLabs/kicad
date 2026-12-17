@@ -123,6 +123,12 @@ public:
      */
     int AddJunctionsIfNeeded( SCH_COMMIT* aCommit, SCH_SELECTION* aSelection );
 
+private:
+    /// False when the user turned off automatic junctions/wire trimming on edits.
+    bool autoConnectEnabled() const;
+
+public:
+
     SCH_JUNCTION* AddJunction( SCH_COMMIT* aCommit, SCH_SCREEN* aScreen, const VECTOR2I& aPos );
 
     /**

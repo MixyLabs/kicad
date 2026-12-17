@@ -426,6 +426,9 @@ EESCHEMA_SETTINGS::EESCHEMA_SETTINGS() :
     m_params.emplace_back( new PARAM<bool>( "input.allow_unconstrained_pin_swaps",
             &m_Input.allow_unconstrained_pin_swaps, false ) );
 
+    m_params.emplace_back( new PARAM<bool>( "input.auto_connect_on_edit",
+            &m_Input.auto_connect_on_edit, true ) );
+
     m_params.emplace_back( new PARAM<bool>( "input.esc_clears_net_highlight",
             &m_Input.esc_clears_net_highlight, true ) );
 

@@ -184,6 +184,10 @@ public:
         bool drag_is_move;
         bool esc_clears_net_highlight;
         bool allow_unconstrained_pin_swaps;
+
+        /// When false, moving, placing, rotating or aligning items never adds junctions
+        /// or cuts wires; connections are only made by drawing wires explicitly.
+        bool auto_connect_on_edit;
     };
 
     struct SELECTION

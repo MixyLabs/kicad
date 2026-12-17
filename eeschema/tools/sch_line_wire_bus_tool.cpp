@@ -50,6 +50,7 @@
 #include <sch_bus_entry.h>
 #include <sch_connection.h>
 #include <sch_edit_frame.h>
+#include <eeschema_settings.h>
 #include <widgets/wx_infobar.h>
 #include <sch_junction.h>
 #include <sch_line.h>
@@ -1350,8 +1351,18 @@ void SCH_LINE_WIRE_BUS_TOOL::finishSegments( SCH_COMMIT& aCommit )
 }
 
 
+bool SCH_LINE_WIRE_BUS_TOOL::autoConnectEnabled() const
+{
+    EESCHEMA_SETTINGS* cfg = m_frame ? m_frame->eeconfig() : nullptr;
+    return !cfg || cfg->m_Input.auto_connect_on_edit;
+}
+
+
 int SCH_LINE_WIRE_BUS_TOOL::TrimOverLappingWires( SCH_COMMIT* aCommit, SCH_SELECTION* aSelection  )
 {
+    if( !autoConnectEnabled() )
+        return 0;
+
     SCHEMATIC* sch = getModel<SCHEMATIC>();
     SCH_SCREEN* screen = sch->CurrentSheet().LastScreen();
 
@@ -1396,6 +1407,9 @@ int SCH_LINE_WIRE_BUS_TOOL::TrimOverLappingWires( SCH_COMMIT* aCommit, SCH_SELEC
 
 int SCH_LINE_WIRE_BUS_TOOL::AddJunctionsIfNeeded( SCH_COMMIT* aCommit, SCH_SELECTION* aSelection )
 {
+    if( !autoConnectEnabled() )
+        return 0;
+
     SCH_SCREEN*           screen = m_frame->GetScreen();
     std::deque<EDA_ITEM*> allItems;
 

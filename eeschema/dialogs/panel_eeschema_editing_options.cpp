@@ -83,6 +83,29 @@ PANEL_EESCHEMA_EDITING_OPTIONS::PANEL_EESCHEMA_EDITING_OPTIONS( wxWindow* aWindo
     m_spinLabelRepeatStep->SetRange( -100000, 100000 );
     m_spinLabelRepeatStep->SetIncrement( 1 );
 
+    // Added in code rather than in the wxFormBuilder project to keep the generated base
+    // class identical to upstream.
+    m_checkAutoConnect = new wxCheckBox( this, wxID_ANY,
+                                         _( "Add junctions and trim wires when moving or placing items" ) );
+    m_checkAutoConnect->SetToolTip( _( "When unchecked, moving, placing, rotating or aligning items "
+                                       "never adds junctions or cuts wires under them. Connections "
+                                       "are then only made by drawing wires." ) );
+
+    if( wxSizer* sizer = m_checkAllowUnconstrainedPinSwaps->GetContainingSizer() )
+    {
+        int index = 0;
+
+        for( wxSizerItem* item : sizer->GetChildren() )
+        {
+            if( item->GetWindow() == m_checkAllowUnconstrainedPinSwaps )
+                break;
+
+            index++;
+        }
+
+        sizer->Insert( index + 1, m_checkAutoConnect, 0, wxALL, 5 );
+    }
+
 #ifdef __WXOSX_MAC__
     m_leftClickCmdsBook->SetSelection( 1 );
 #else
@@ -123,6 +146,7 @@ void PANEL_EESCHEMA_EDITING_OPTIONS::loadEEschemaSettings( EESCHEMA_SETTINGS* aC
     m_escClearsNetHighlight->SetValue( aCfg->m_Input.esc_clears_net_highlight );
     m_checkAutoAnnotate->SetValue( aCfg->m_AnnotatePanel.automatic );
     m_checkAllowUnconstrainedPinSwaps->SetValue( aCfg->m_Input.allow_unconstrained_pin_swaps );
+    m_checkAutoConnect->SetValue( aCfg->m_Input.auto_connect_on_edit );
 
     m_choicePower->SetSelection( static_cast<int>( aCfg->m_Drawing.new_power_symbols ) );
 }
@@ -163,6 +187,7 @@ bool PANEL_EESCHEMA_EDITING_OPTIONS::TransferDataFromWindow()
         cfg->m_Input.esc_clears_net_highlight = m_escClearsNetHighlight->GetValue();
         cfg->m_AnnotatePanel.automatic = m_checkAutoAnnotate->GetValue();
         cfg->m_Input.allow_unconstrained_pin_swaps = m_checkAllowUnconstrainedPinSwaps->GetValue();
+        cfg->m_Input.auto_connect_on_edit = m_checkAutoConnect->GetValue();
     }
 
     return true;
