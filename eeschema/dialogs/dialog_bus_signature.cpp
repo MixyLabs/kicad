@@ -22,6 +22,7 @@
 #include <map>
 #include <numeric>
 
+#include <project/net_settings.h>
 #include <sch_connection.h>
 #include <sch_edit_frame.h>
 #include <sch_label.h>
@@ -176,6 +177,19 @@ bool DIALOG_BUS_SIGNATURE::askName( const wxString& aTitle, wxString& aName )
         return false;
     }
 
+    if( name.Contains( wxS( "[" ) ) || name.Contains( wxS( "]" ) ) )
+    {
+        wxString              vecName;
+        std::vector<wxString> bits;
+
+        if( !NET_SETTINGS::ParseBusVector( EscapeString( name, CTX_NETNAME ), &vecName, &bits ) )
+        {
+            wxMessageBox( _( "Vector members must look like NAME[0..7]." ), aTitle,
+                          wxOK | wxICON_WARNING, this );
+            return false;
+        }
+    }
+
     for( const BUS_SIGNATURE_MEMBER& member : m_members )
     {
         if( member.name == name && member.name != aName )
@@ -266,7 +280,7 @@ void DIALOG_BUS_SIGNATURE::replan()
     m_edits = m_changer.Plan( prefix, m_members, m_renameMembers->GetValue(), &warnings );
 
     m_signature->SetLabel( wxString::Format( _( "New bus: %s" ),
-                                             UnescapeString( BUS_SIGNATURE_CHANGER::BuildText( prefix, names ) ) ) );
+                                             UnescapeString( m_changer.NewBusText( prefix, names ) ) ) );
 
     if( !prefixOk )
         warnings.Insert( _( "The prefix can't contain spaces, braces or dots." ), 0 );
