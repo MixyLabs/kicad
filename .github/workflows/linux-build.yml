@@ -1,0 +1,62 @@
+# Compile check on every push, using KiCad's own Fedora CI container.
+name: Linux build
+
+on:
+  push:
+    branches: ["mixy/**"]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      qa:
+        description: "Also build and run the QA unit tests"
+        type: boolean
+        default: false
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: blacksmith-16vcpu-ubuntu-2404
+    timeout-minutes: 240
+    container:
+      image: registry.gitlab.com/kicad/kicad-ci/source_containers/master/fedora:41
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_MAXSIZE: 5G
+      QA: ${{ inputs.qa && 'ON' || 'OFF' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: ccache-fedora41-${{ github.sha }}
+          restore-keys: ccache-fedora41-
+
+      - name: Configure
+        run: |
+          dnf install -y ccache >/dev/null 2>&1 || true
+          cmake -G Ninja -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DKICAD_BUILD_QA_TESTS=$QA \
+            -DKICAD_BUILD_I18N=OFF \
+            -DKICAD_USE_CMAKE_FINDPROTOBUF=ON
+
+      - name: Build
+        run: ninja -C build 2>&1 | tee build/compilation_log.txt
+
+      - name: QA tests
+        if: env.QA == 'ON'
+        run: |
+          cd build
+          ctest --output-on-failure -L "qa_eeschema|qa_common|qa_pcbnew" || ctest --output-on-failure -R "qa_(eeschema|common|pcbnew)"
+
+      - name: ccache stats
+        if: always()
+        run: ccache -s || true
