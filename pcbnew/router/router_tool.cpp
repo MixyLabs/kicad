@@ -1729,6 +1729,7 @@ int ROUTER_TOOL::ChangeRouterMode( const TOOL_EVENT& aEvent )
     PNS::PNS_MODE mode = aEvent.Parameter<PNS::PNS_MODE>();
     PNS::ROUTING_SETTINGS& settings = m_router->Settings();
 
+    endAllowViolationsToggle();
     settings.SetMode( mode );
     UpdateMessagePanel();
 
@@ -1739,6 +1740,9 @@ int ROUTER_TOOL::ChangeRouterMode( const TOOL_EVENT& aEvent )
 int ROUTER_TOOL::CycleRouterMode( const TOOL_EVENT& aEvent )
 {
     PNS::ROUTING_SETTINGS& settings = m_router->Settings();
+
+    endAllowViolationsToggle();
+
     PNS::PNS_MODE mode = settings.Mode();
 
     switch( mode )
@@ -1749,6 +1753,62 @@ int ROUTER_TOOL::CycleRouterMode( const TOOL_EVENT& aEvent )
     }
 
     settings.SetMode( mode );
+    UpdateMessagePanel();
+
+    return 0;
+}
+
+
+void ROUTER_TOOL::endAllowViolationsToggle()
+{
+    // An explicit router mode choice ends a temporary allow-collisions toggle.  Put the
+    // "allow DRC violations" preference back so it doesn't silently persist.
+    if( m_allowViolationsToggled )
+    {
+        m_router->Settings().SetAllowDRCViolations( m_allowViolationsBeforeToggle );
+        m_allowViolationsToggled = false;
+    }
+}
+
+
+bool ROUTER_TOOL::IsAllowingViolations()
+{
+    return m_router->Settings().AllowDRCViolations();
+}
+
+
+int ROUTER_TOOL::ToggleAllowViolations( const TOOL_EVENT& aEvent )
+{
+    PNS::ROUTING_SETTINGS& settings = m_router->Settings();
+
+    if( settings.AllowDRCViolations() )
+    {
+        // Switching off: restore whatever was active before the toggle.  If the user had
+        // highlight mode with violations allowed to begin with, fall back to plain highlight.
+        PNS::PNS_MODE restoreMode = m_modeBeforeAllowViolations;
+        bool          restoreAllow = m_allowViolationsBeforeToggle;
+
+        if( restoreMode == PNS::RM_MarkObstacles && restoreAllow )
+            restoreAllow = false;
+
+        settings.SetAllowDRCViolations( restoreAllow );
+        settings.SetMode( restoreMode );
+        m_allowViolationsToggled = false;
+    }
+    else
+    {
+        m_modeBeforeAllowViolations = settings.Mode();
+        m_allowViolationsBeforeToggle = settings.GetAllowDRCViolationsSetting();
+
+        settings.SetMode( PNS::RM_MarkObstacles );
+        settings.SetAllowDRCViolations( true );
+        m_allowViolationsToggled = true;
+    }
+
+    // Refresh an in-progress route so the preview reflects the new collision handling.
+    if( m_router->RoutingInProgress() )
+        m_router->Move( m_endSnapPoint, m_endItem );
+
     UpdateMessagePanel();
 
     return 0;
@@ -3150,6 +3210,7 @@ void ROUTER_TOOL::setTransitions()
     Go( &ROUTER_TOOL::ChangeRouterMode,       PCB_ACTIONS::routerShoveMode.MakeEvent() );
     Go( &ROUTER_TOOL::ChangeRouterMode,       PCB_ACTIONS::routerWalkaroundMode.MakeEvent() );
     Go( &ROUTER_TOOL::CycleRouterMode,        PCB_ACTIONS::cycleRouterMode.MakeEvent() );
+    Go( &ROUTER_TOOL::ToggleAllowViolations,  PCB_ACTIONS::toggleRouterAllowViolations.MakeEvent() );
     Go( &ROUTER_TOOL::InlineDrag,             PCB_ACTIONS::routerInlineDrag.MakeEvent() );
     Go( &ROUTER_TOOL::InlineBreakTrack,       PCB_ACTIONS::breakTrack.MakeEvent() );
 

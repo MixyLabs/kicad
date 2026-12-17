@@ -1247,6 +1247,15 @@ void PCB_EDIT_FRAME::setupUIConditions()
     mgr->SetConditions( PCB_ACTIONS::routerShoveMode,      CHECK( isShoveMode ) );
     mgr->SetConditions( PCB_ACTIONS::routerWalkaroundMode, CHECK( isWalkaroundMode ) );
 
+    auto isAllowingViolations =
+            [this]( const SELECTION& )
+            {
+                ROUTER_TOOL* tool = m_toolManager->GetTool<ROUTER_TOOL>();
+                return tool && tool->IsAllowingViolations();
+            };
+
+    mgr->SetConditions( PCB_ACTIONS::toggleRouterAllowViolations, CHECK( isAllowingViolations ) );
+
     auto isAutoTrackWidth =
             [this]( const SELECTION& )
             {

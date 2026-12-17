@@ -2616,6 +2616,18 @@ TOOL_ACTION PCB_ACTIONS::cycleRouterMode( TOOL_ACTION_ARGS()
         .FriendlyName( _( "Cycle Router Mode" ) )
         .Tooltip( _( "Cycle router to the next mode" ) ) );
 
+TOOL_ACTION PCB_ACTIONS::toggleRouterAllowViolations( TOOL_ACTION_ARGS()
+        .Name( "pcbnew.InteractiveRouter.ToggleAllowViolations" )
+        .Scope( AS_GLOBAL )
+        .DefaultHotkey( MD_SHIFT + 'A' )
+        .FriendlyName( _( "Allow Routing Collisions" ) )
+        .Tooltip( _( "Temporarily switch the router to highlight-collisions mode with DRC "
+                     "violations allowed, so tracks and vias may be placed over obstacles. "
+                     "Toggle again to restore the previous router mode." ) )
+        .ToolbarState( TOOLBAR_STATE::TOGGLE )
+        .Icon( BITMAPS::drc_off )
+        .Flags( AF_NONE ) );
+
 TOOL_ACTION PCB_ACTIONS::selectLayerPair( TOOL_ACTION_ARGS()
         .Name( "pcbnew.InteractiveRouter.SelectLayerPair" )
         .Scope( AS_GLOBAL )

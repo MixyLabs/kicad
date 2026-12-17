@@ -174,7 +174,8 @@ std::optional<TOOLBAR_CONFIGURATION> PCB_EDIT_TOOLBAR_SETTINGS::DefaultToolbarCo
             .AppendGroup( TOOLBAR_GROUP_CONFIG( _( "Line modes" ) )
                         .AddAction( PCB_ACTIONS::lineModeFree )
                         .AddAction( PCB_ACTIONS::lineMode90 )
-                        .AddAction( PCB_ACTIONS::lineMode45 ) );
+                        .AddAction( PCB_ACTIONS::lineMode45 ) )
+            .AppendAction( PCB_ACTIONS::toggleRouterAllowViolations );
 
         config.AppendSeparator()
               .AppendAction( PCB_ACTIONS::showRatsnest )

@@ -49,6 +49,10 @@ public:
     int SettingsDialog( const TOOL_EVENT& aEvent );
     int ChangeRouterMode( const TOOL_EVENT& aEvent );
     int CycleRouterMode( const TOOL_EVENT& aEvent );
+    int ToggleAllowViolations( const TOOL_EVENT& aEvent );
+
+    /// True when the router is in highlight-collisions mode with DRC violations allowed.
+    bool IsAllowingViolations();
     int CustomTrackWidthDialog( const TOOL_EVENT& aEvent );
 
     PNS::PNS_MODE GetRouterMode();
@@ -95,6 +99,8 @@ private:
     void saveRouterDebugLog();
 
 private:
+    void endAllowViolationsToggle();
+
     std::shared_ptr<ACTION_MENU> m_diffPairMenu;
     std::shared_ptr<ACTION_MENU> m_trackViaMenu;
 
@@ -104,6 +110,12 @@ private:
     PCB_LAYER_ID                 m_originalActiveLayer;
 
     bool                         m_inRouterTool;         // Re-entrancy guard
+
+    /// Router mode and "allow DRC violations" setting to restore when the
+    /// allow-collisions toggle is switched off.
+    PNS::PNS_MODE                m_modeBeforeAllowViolations = PNS::RM_Walkaround;
+    bool                         m_allowViolationsBeforeToggle = false;
+    bool                         m_allowViolationsToggled = false;
     bool                         m_inRouteSelected;
 };
 
