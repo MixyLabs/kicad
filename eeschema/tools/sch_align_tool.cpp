@@ -23,6 +23,8 @@
 
 #include <algorithm>
 
+#include <geometry/distribute.h>
+
 #include <bitmaps.h>
 #include <sch_actions.h>
 #include <sch_collectors.h>
@@ -62,9 +64,10 @@ bool SCH_ALIGN_TOOL::Init()
     {
         m_alignMenu = new CONDITIONAL_MENU( this );
         m_alignMenu->SetIcon( BITMAPS::align_items );
-        m_alignMenu->SetUntranslatedTitle( _HKI( "Align" ) );
+        m_alignMenu->SetUntranslatedTitle( _HKI( "Align/Distribute" ) );
 
         const auto canAlign = SELECTION_CONDITIONS::MoreThan( 1 );
+        const auto canDistribute = SELECTION_CONDITIONS::MoreThan( 2 );
 
         m_alignMenu->AddItem( SCH_ACTIONS::alignLeft, canAlign );
         m_alignMenu->AddItem( SCH_ACTIONS::alignCenterX, canAlign );
@@ -74,6 +77,12 @@ bool SCH_ALIGN_TOOL::Init()
         m_alignMenu->AddItem( SCH_ACTIONS::alignTop, canAlign );
         m_alignMenu->AddItem( SCH_ACTIONS::alignCenterY, canAlign );
         m_alignMenu->AddItem( SCH_ACTIONS::alignBottom, canAlign );
+
+        m_alignMenu->AddSeparator( canDistribute );
+        m_alignMenu->AddItem( SCH_ACTIONS::distributeHorizontallyCenters, canDistribute );
+        m_alignMenu->AddItem( SCH_ACTIONS::distributeHorizontallyGaps, canDistribute );
+        m_alignMenu->AddItem( SCH_ACTIONS::distributeVerticallyCenters, canDistribute );
+        m_alignMenu->AddItem( SCH_ACTIONS::distributeVerticallyGaps, canDistribute );
     }
 
     CONDITIONAL_MENU& selToolMenu = m_selectionTool->GetToolMenu().GetMenu();
@@ -192,6 +201,113 @@ void SCH_ALIGN_TOOL::setTransitions()
     Go( &SCH_ALIGN_TOOL::AlignRight,    SCH_ACTIONS::alignRight.MakeEvent() );
     Go( &SCH_ALIGN_TOOL::AlignCenterX,  SCH_ACTIONS::alignCenterX.MakeEvent() );
     Go( &SCH_ALIGN_TOOL::AlignCenterY,  SCH_ACTIONS::alignCenterY.MakeEvent() );
+
+    Go( &SCH_ALIGN_TOOL::DistributeItems, SCH_ACTIONS::distributeHorizontallyCenters.MakeEvent() );
+    Go( &SCH_ALIGN_TOOL::DistributeItems, SCH_ACTIONS::distributeHorizontallyGaps.MakeEvent() );
+    Go( &SCH_ALIGN_TOOL::DistributeItems, SCH_ACTIONS::distributeVerticallyCenters.MakeEvent() );
+    Go( &SCH_ALIGN_TOOL::DistributeItems, SCH_ACTIONS::distributeVerticallyGaps.MakeEvent() );
+}
+
+
+int SCH_ALIGN_TOOL::DistributeItems( const TOOL_EVENT& aEvent )
+{
+    const bool byCenters = aEvent.IsAction( &SCH_ACTIONS::distributeHorizontallyCenters )
+                           || aEvent.IsAction( &SCH_ACTIONS::distributeVerticallyCenters );
+    const bool horizontal = aEvent.IsAction( &SCH_ACTIONS::distributeHorizontallyCenters )
+                            || aEvent.IsAction( &SCH_ACTIONS::distributeHorizontallyGaps );
+
+    // Locked items take part in the spacing but are never moved.  If one sits strictly
+    // between the end items it pins that slot; distribution happens around it.
+    std::vector<ITEM_BOX> movable;
+    std::vector<ITEM_BOX> locked;
+
+    GetSelections( movable, locked,
+            []( const ITEM_BOX&, const ITEM_BOX& )
+            {
+                return false;
+            } );
+
+    std::vector<std::pair<ITEM_BOX, bool>> items;  // item, isLocked
+
+    for( const ITEM_BOX& item : movable )
+        items.emplace_back( item, false );
+
+    for( const ITEM_BOX& item : locked )
+        items.emplace_back( item, true );
+
+    if( items.size() < 3 )
+        return 0;
+
+    auto start = [&]( const BOX2I& aBox )
+                 {
+                     return horizontal ? aBox.GetLeft() : aBox.GetTop();
+                 };
+    auto end   = [&]( const BOX2I& aBox )
+                 {
+                     return horizontal ? aBox.GetRight() : aBox.GetBottom();
+                 };
+    auto centre = [&]( const BOX2I& aBox )
+                  {
+                      return horizontal ? aBox.Centre().x : aBox.Centre().y;
+                  };
+
+    std::sort( items.begin(), items.end(),
+               [&]( const auto& a, const auto& b )
+               {
+                   return byCenters ? centre( a.first.second ) < centre( b.first.second )
+                                    : start( a.first.second ) < start( b.first.second );
+               } );
+
+    std::vector<int> deltas;
+
+    if( byCenters )
+    {
+        std::vector<int> centres;
+
+        for( const auto& [item, isLocked] : items )
+            centres.push_back( centre( item.second ) );
+
+        deltas = GetDeltasForDistributeByPoints( centres );
+    }
+    else
+    {
+        std::vector<std::pair<int, int>> spans;
+
+        for( const auto& [item, isLocked] : items )
+            spans.emplace_back( start( item.second ), end( item.second ) );
+
+        deltas = GetDeltasForDistributeByGaps( spans );
+    }
+
+    SCH_COMMIT            commit( m_toolMgr );
+    std::vector<ITEM_BOX> moved;
+
+    // The outermost items define the span and never move.
+    for( size_t i = 1; i + 1 < items.size(); ++i )
+    {
+        const auto& [item, isLocked] = items[i];
+
+        if( isLocked || deltas[i] == 0 )
+            continue;
+
+        moveItem( item.first, horizontal ? VECTOR2I( deltas[i], 0 ) : VECTOR2I( 0, deltas[i] ),
+                  commit );
+        moved.push_back( item );
+    }
+
+    if( moved.empty() )
+        return 0;
+
+    doAlignCleanup( commit, moved );
+
+    commit.Push( aEvent.IsAction( &SCH_ACTIONS::distributeHorizontallyCenters )
+                         ? SCH_ACTIONS::distributeHorizontallyCenters.GetFriendlyName()
+                 : aEvent.IsAction( &SCH_ACTIONS::distributeHorizontallyGaps )
+                         ? SCH_ACTIONS::distributeHorizontallyGaps.GetFriendlyName()
+                 : aEvent.IsAction( &SCH_ACTIONS::distributeVerticallyCenters )
+                         ? SCH_ACTIONS::distributeVerticallyCenters.GetFriendlyName()
+                         : SCH_ACTIONS::distributeVerticallyGaps.GetFriendlyName() );
+    return 0;
 }
 
 

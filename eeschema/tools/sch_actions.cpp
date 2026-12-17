@@ -1623,6 +1623,38 @@ TOOL_ACTION SCH_ACTIONS::alignCenterY( TOOL_ACTION_ARGS()
         .Icon( BITMAPS::align_items_center )
         .Flags( AF_ACTIVATE ) );
 
+TOOL_ACTION SCH_ACTIONS::distributeHorizontallyCenters( TOOL_ACTION_ARGS()
+        .Name( "eeschema.Align.distributeHorizontallyCenters" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Distribute Horizontally by Centers" ) )
+        .Tooltip( _( "Distributes selected items between the left-most item and the right-most item "
+                     "so that the item centers are equally distributed" ) )
+        .Icon( BITMAPS::distribute_horizontal_centers ) );
+
+TOOL_ACTION SCH_ACTIONS::distributeHorizontallyGaps( TOOL_ACTION_ARGS()
+        .Name( "eeschema.Align.distributeHorizontallyGaps" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Distribute Horizontally with Even Gaps" ) )
+        .Tooltip( _( "Distributes selected items between the left-most item and the right-most item "
+                     "so that the gaps between items are equal" ) )
+        .Icon( BITMAPS::distribute_horizontal_gaps ) );
+
+TOOL_ACTION SCH_ACTIONS::distributeVerticallyCenters( TOOL_ACTION_ARGS()
+        .Name( "eeschema.Align.distributeVerticallyCenters" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Distribute Vertically by Centers" ) )
+        .Tooltip( _( "Distributes selected items between the top-most item and the bottom-most item "
+                     "so that the item centers are equally distributed" ) )
+        .Icon( BITMAPS::distribute_vertical_centers ) );
+
+TOOL_ACTION SCH_ACTIONS::distributeVerticallyGaps( TOOL_ACTION_ARGS()
+        .Name( "eeschema.Align.distributeVerticallyGaps" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Distribute Vertically with Even Gaps" ) )
+        .Tooltip( _( "Distributes selected items between the top-most item and the bottom-most item "
+                     "so that the gaps between items are equal" ) )
+        .Icon( BITMAPS::distribute_vertical_gaps ) );
+
 // Schematic editor save copy curr sheet command
 TOOL_ACTION SCH_ACTIONS::saveCurrSheetCopyAs( TOOL_ACTION_ARGS()
         .Name( "eeschema.EditorControl.saveCurrSheetCopyAs" )

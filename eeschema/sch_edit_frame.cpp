@@ -821,6 +821,10 @@ void SCH_EDIT_FRAME::setupUIConditions()
     mgr->SetConditions( SCH_ACTIONS::alignRight,      ENABLE( SELECTION_CONDITIONS::MoreThan( 1 ) ) );
     mgr->SetConditions( SCH_ACTIONS::alignTop,        ENABLE( SELECTION_CONDITIONS::MoreThan( 1 ) ) );
     mgr->SetConditions( SCH_ACTIONS::alignCenterY,    ENABLE( SELECTION_CONDITIONS::MoreThan( 1 ) ) );
+    mgr->SetConditions( SCH_ACTIONS::distributeHorizontallyCenters, ENABLE( SELECTION_CONDITIONS::MoreThan( 2 ) ) );
+    mgr->SetConditions( SCH_ACTIONS::distributeHorizontallyGaps,    ENABLE( SELECTION_CONDITIONS::MoreThan( 2 ) ) );
+    mgr->SetConditions( SCH_ACTIONS::distributeVerticallyCenters,   ENABLE( SELECTION_CONDITIONS::MoreThan( 2 ) ) );
+    mgr->SetConditions( SCH_ACTIONS::distributeVerticallyGaps,      ENABLE( SELECTION_CONDITIONS::MoreThan( 2 ) ) );
     mgr->SetConditions( SCH_ACTIONS::alignBottom,     ENABLE( SELECTION_CONDITIONS::MoreThan( 1 ) ) );
     mgr->SetConditions( ACTIONS::selectAll,           ENABLE( hasElements ) );
     mgr->SetConditions( ACTIONS::unselectAll,         ENABLE( hasElements ) );

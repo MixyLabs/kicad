@@ -120,6 +120,10 @@ public:
     static TOOL_ACTION alignRight;
     static TOOL_ACTION alignCenterX;
     static TOOL_ACTION alignCenterY;
+    static TOOL_ACTION distributeHorizontallyCenters;
+    static TOOL_ACTION distributeHorizontallyGaps;
+    static TOOL_ACTION distributeVerticallyCenters;
+    static TOOL_ACTION distributeVerticallyGaps;
     static TOOL_ACTION move;
     static TOOL_ACTION drag;
     static TOOL_ACTION repeatDrawItem;

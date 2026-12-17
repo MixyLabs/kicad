@@ -48,6 +48,9 @@ public:
     int AlignCenterX( const TOOL_EVENT& aEvent );
     int AlignCenterY( const TOOL_EVENT& aEvent );
 
+    /// Handles all four distribute actions (horizontal/vertical, by centers/by gaps).
+    int DistributeItems( const TOOL_EVENT& aEvent );
+
 private:
     using ITEM_BOX = std::pair<SCH_ITEM*, BOX2I>;
 
