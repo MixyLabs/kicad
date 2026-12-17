@@ -657,5 +657,9 @@ static struct SCH_BUS_ENTRY_DESC
 
         propMgr.AddProperty( new PROPERTY<SCH_BUS_ENTRY_BASE, COLOR4D>( _HKI( "Color" ),
                     &SCH_BUS_ENTRY_BASE::SetBusEntryColor, &SCH_BUS_ENTRY_BASE::GetBusEntryColor ) );
+
+        propMgr.AddProperty( new PROPERTY<SCH_BUS_ENTRY_BASE, int>( _HKI( "Entry Size" ),
+                    &SCH_BUS_ENTRY_BASE::SetEntrySize, &SCH_BUS_ENTRY_BASE::GetEntrySize,
+                    PROPERTY_DISPLAY::PT_SIZE ) );
     }
 } _SCH_BUS_ENTRY_DESC;

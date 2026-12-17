@@ -25,6 +25,9 @@
 #ifndef _SCH_BUS_ENTRY_H_
 #define _SCH_BUS_ENTRY_H_
 
+#include <algorithm>
+#include <cstdlib>
+
 #include <gal/color4d.h>
 #include <sch_item.h>
 
@@ -72,6 +75,21 @@ public:
 
     VECTOR2I GetSize() const { return m_size; }
     void SetSize( const VECTOR2I& aSize ) { m_size = aSize; }
+
+    /**
+     * The length of the entry along each axis (entries are 45 degree, so X and Y match).
+     * Used by the properties panel; setting it keeps the entry's orientation.
+     */
+    int GetEntrySize() const { return std::max( std::abs( m_size.x ), std::abs( m_size.y ) ); }
+
+    void SetEntrySize( int aSize )
+    {
+        if( aSize <= 0 )
+            return;
+
+        m_size.x = m_size.x < 0 ? -aSize : aSize;
+        m_size.y = m_size.y < 0 ? -aSize : aSize;
+    }
 
     // Base class getter unused; necessary for property to compile
     int GetPenWidth() const override;
