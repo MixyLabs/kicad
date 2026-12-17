@@ -104,6 +104,7 @@ public:
 
     int AssignNetclass( const TOOL_EVENT& aEvent );
     int CreateBusAlias( const TOOL_EVENT& aEvent );
+    int RenameNet( const TOOL_EVENT& aEvent );
     int FindNetInInspector( const TOOL_EVENT& aEvent );
 
     int Undo( const TOOL_EVENT& aEvent );

@@ -78,6 +78,8 @@
 #include <tool/picker_tool.h>
 #include <tool/tool_manager.h>
 #include <tools/sch_actions.h>
+#include <net_refactor.h>
+#include <dialogs/dialog_rename_net.h>
 #include <tools/sch_selection.h>
 #include <tools/sch_selection_tool.h>
 #include <tools/sch_tool_utils.h>
@@ -1337,6 +1339,92 @@ int SCH_EDITOR_CONTROL::AssignNetclass( const TOOL_EVENT& aEvent )
     }
 
     highlightNet( m_toolMgr, CLEAR );
+    return 0;
+}
+
+
+int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
+{
+    SCH_SELECTION_TOOL* selTool = m_toolMgr->GetTool<SCH_SELECTION_TOOL>();
+    SCH_SELECTION&      selection = selTool->GetSelection();
+    SCH_ITEM*           item = nullptr;
+
+    if( selection.GetSize() == 1 )
+        item = static_cast<SCH_ITEM*>( selection.Front() );
+    else if( selection.Empty() )
+        item = static_cast<SCH_ITEM*>( selTool->GetNode( getViewControls()->GetCursorPosition( false ) ) );
+
+    if( item && item->IsConnectivityDirty() )
+        m_frame->RecalculateConnections( nullptr, NO_CLEANUP );
+
+    SCH_CONNECTION* conn = nullptr;
+
+    if( item )
+    {
+        if( item->Type() == SCH_FIELD_T && item->GetParent() )
+            item = static_cast<SCH_ITEM*>( item->GetParent() );
+
+        SCH_SYMBOL* symbol = dynamic_cast<SCH_SYMBOL*>( item );
+
+        if( symbol && symbol->IsPower() && symbol->GetPins().size() == 1 )
+            conn = symbol->GetPins()[0]->Connection();
+        else if( !symbol )
+            conn = item->Connection();
+    }
+
+    if( !conn || conn->Name().IsEmpty() )
+    {
+        m_frame->ShowInfoBarError( _( "Select a wire, label or pin to rename its net." ), true );
+        return 0;
+    }
+
+    if( conn->IsBus() )
+    {
+        m_frame->ShowInfoBarError( _( "Rename Net works on single nets, not buses." ), true );
+        return 0;
+    }
+
+    wxString   oldNetName = conn->Name();
+    NET_RENAMER renamer( m_frame );
+
+    if( !renamer.Collect( oldNetName ) )
+    {
+        m_frame->ShowInfoBarError( _( "Net not found in the connection graph." ), true );
+        return 0;
+    }
+
+    bool anyRenamable = false;
+
+    for( const NET_NAME_OCCURRENCE& occ : renamer.Occurrences() )
+        anyRenamable |= occ.renamable;
+
+    if( !anyRenamable )
+    {
+        m_frame->ShowInfoBarError( _( "No label names this net; it is named after a pin or "
+                                      "power symbol.  Place a label to give it a name." ),
+                                   true );
+        return 0;
+    }
+
+    DIALOG_RENAME_NET dlg( m_frame, renamer );
+
+    if( dlg.ShowModal() != wxID_OK )
+        return 0;
+
+    wxString newShort = EscapeString( dlg.GetNewName(), CTX_NETNAME );
+    int      changed = renamer.Apply( dlg.GetNewName(), dlg.GetEnabled() );
+
+    if( changed && m_frame->GetHighlightedConnection() == oldNetName
+            && oldNetName.EndsWith( renamer.GetShortName() ) )
+    {
+        wxString newNetName = oldNetName.Left( oldNetName.length() - renamer.GetShortName().length() )
+                              + newShort;
+
+        m_frame->SetHighlightedConnection( newNetName );
+        m_toolMgr->RunAction( SCH_ACTIONS::updateNetHighlighting );
+    }
+
+    m_frame->SetStatusText( wxString::Format( _( "Renamed net on %d item(s)." ), changed ) );
     return 0;
 }
 
@@ -3648,6 +3736,7 @@ void SCH_EDITOR_CONTROL::setTransitions()
 
     Go( &SCH_EDITOR_CONTROL::AssignNetclass,          SCH_ACTIONS::assignNetclass.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::CreateBusAlias,          SCH_ACTIONS::createBusAlias.MakeEvent() );
+    Go( &SCH_EDITOR_CONTROL::RenameNet,               SCH_ACTIONS::renameNet.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::FindNetInInspector,      SCH_ACTIONS::findNetInInspector.MakeEvent() );
 
     Go( &SCH_EDITOR_CONTROL::Undo,                    ACTIONS::undo.MakeEvent() );

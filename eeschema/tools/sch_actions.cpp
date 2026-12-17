@@ -908,6 +908,15 @@ TOOL_ACTION SCH_ACTIONS::createBusAlias( TOOL_ACTION_ARGS()
         .Tooltip( _( "Create a bus alias from the selected nets" ) )
         .Icon( BITMAPS::add_bus ) );
 
+TOOL_ACTION SCH_ACTIONS::renameNet( TOOL_ACTION_ARGS()
+        .Name( "eeschema.EditorControl.renameNet" )
+        .Scope( AS_GLOBAL )
+        .DefaultHotkey( MD_SHIFT + WXK_F6 )
+        .FriendlyName( _( "Rename Net..." ) )
+        .Tooltip( _( "Rename a net on every label, sheet pin and bus that names it, across "
+                     "the whole hierarchy" ) )
+        .Icon( BITMAPS::text ) );
+
 TOOL_ACTION SCH_ACTIONS::findNetInInspector( TOOL_ACTION_ARGS()
         .Name( "eeschema.InteractiveEdit.findNetInInspector" )
         .Scope( AS_GLOBAL )
