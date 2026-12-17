@@ -635,6 +635,12 @@ EESCHEMA_SETTINGS::EESCHEMA_SETTINGS() :
     m_params.emplace_back( new PARAM<bool>( "ERC.show_all_errors",
             &m_ERCDialog.show_all_errors, false ) );
 
+    m_params.emplace_back( new PARAM<int>( "ERC.group_by",
+            &m_ERCDialog.group_by, 0 ) );
+
+    m_params.emplace_back( new PARAM<int>( "ERC.sort_by",
+            &m_ERCDialog.sort_by, 0 ) );
+
     m_params.emplace_back( new PARAM<bool>( "change_symbols.update_references",
             &m_ChangeSymbols.updateReferences, false ) );
 

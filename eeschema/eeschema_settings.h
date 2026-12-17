@@ -274,6 +274,8 @@ public:
         bool crossprobe;
         bool scroll_on_crossprobe;
         bool show_all_errors;
+        int  group_by;
+        int  sort_by;
     };
 
     struct DIALOG_CHANGE_SYMBOLS

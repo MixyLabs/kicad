@@ -36,6 +36,7 @@
 #include <widgets/progress_reporter_base.h>
 
 class wxStatusBar;
+class RC_FILTER_BAR;
 
 
 class BOARD_DESIGN_SETTINGS;
@@ -77,6 +78,7 @@ public:
 private:
     int getSeverities();
     void updateDisplayedCounts();
+    void createFilterBar();
 
     bool TransferDataToWindow() override;
 
@@ -138,6 +140,8 @@ private:
     RC_TREE_MODEL*                     m_markersTreeModel;      // wx reference-counted ptr
     RC_TREE_MODEL*                     m_unconnectedTreeModel;  // wx reference-counted ptr
     RC_TREE_MODEL*                     m_fpWarningsTreeModel;   // wx reference-counted ptr
+
+    RC_FILTER_BAR*                     m_filterBar;
 
     THROTTLE m_updateThrottle;
     THROTTLE m_yieldThrottle;

@@ -355,6 +355,12 @@ PCBNEW_SETTINGS::PCBNEW_SETTINGS()
     m_params.emplace_back( new PARAM<bool>( "DRC.scroll_on_crossprobe",
             &m_DRCDialog.scroll_on_crossprobe, true ) );
 
+    m_params.emplace_back( new PARAM<int>( "DRC.group_by",
+            &m_DRCDialog.group_by, 0 ) );
+
+    m_params.emplace_back( new PARAM<int>( "DRC.sort_by",
+            &m_DRCDialog.sort_by, 0 ) );
+
     registerMigration( 0, 1,
             [&]()
             {

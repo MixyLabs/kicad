@@ -44,6 +44,7 @@
 #include <confirm.h>
 #include <widgets/wx_html_report_box.h>
 #include <widgets/std_bitmap_button.h>
+#include <widgets/rc_filter_bar.h>
 #include <dialogs/dialog_text_entry.h>
 #include <string_utils.h>
 #include <kiplatform/ui.h>
@@ -91,7 +92,8 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
         m_centerMarkerOnIdle( nullptr ),
         m_crossprobe( true ),
         m_scroll_on_crossprobe( true ),
-        m_showAllErrors( false )
+        m_showAllErrors( false ),
+        m_filterBar( nullptr )
 {
     m_currentSchematic = &parent->Schematic();
 
@@ -106,6 +108,7 @@ DIALOG_ERC::DIALOG_ERC( SCH_EDIT_FRAME* parent ) :
 
     m_markerTreeModel = new ERC_TREE_MODEL( parent, m_markerDataView );
     m_markerDataView->AssociateModel( m_markerTreeModel );
+    createFilterBar();
     m_markerTreeModel->Update( m_markerProvider, getSeverities() );
 
     // Prevent RTL locales from mirroring the text in the data views
@@ -174,8 +177,14 @@ DIALOG_ERC::~DIALOG_ERC()
         cfg->m_ERCDialog.crossprobe = m_crossprobe;
         cfg->m_ERCDialog.scroll_on_crossprobe = m_scroll_on_crossprobe;
         cfg->m_ERCDialog.show_all_errors = m_showAllErrors;
+        cfg->m_ERCDialog.group_by = m_filterBar->GetGroupBy();
+        cfg->m_ERCDialog.sort_by = m_filterBar->GetSortBy();
     }
 
+    m_markerTreeModel->SetPrepareHook( nullptr );
+    m_markerTreeModel->SetFilter( nullptr );
+    m_markerTreeModel->SetGrouping( nullptr );
+    m_markerTreeModel->SetSort( nullptr );
     m_markerTreeModel->DecRef();
 }
 
@@ -289,6 +298,12 @@ void DIALOG_ERC::OnCharHook( wxKeyEvent& aEvt )
             ExcludeMarker();
             return;
         }
+
+        if( hotkey == ( MD_CTRL + 'F' ) )
+        {
+            m_filterBar->FocusSearch();
+            return;
+        }
     }
 
     DIALOG_SHIM::OnCharHook( aEvt );
@@ -332,8 +347,141 @@ void DIALOG_ERC::Report( const wxString& aMessage )
 
 void DIALOG_ERC::UpdateData()
 {
+    updateSheetScopes();
     m_markerTreeModel->Update( m_markerProvider, getSeverities() );
     updateDisplayedCounts();
+}
+
+
+void DIALOG_ERC::createFilterBar()
+{
+    m_filterBar = new RC_FILTER_BAR( m_markerDataView->GetParent(), m_markerTreeModel );
+
+    m_filterBar->AddGroupOption( _( "Sheet" ),
+            [this]( const std::shared_ptr<RC_ITEM>& aItem ) -> wxString
+            {
+                auto it = m_sheetLabels.find( sheetHashOf( aItem ) );
+                return it != m_sheetLabels.end() ? it->second : wxString( _( "Unknown sheet" ) );
+            } );
+
+    m_filterBar->AddSortOption( _( "Sheet" ),
+            [this]( const std::shared_ptr<RC_ITEM>& a, const std::shared_ptr<RC_ITEM>& b )
+            {
+                auto order =
+                        [this]( const std::shared_ptr<RC_ITEM>& aItem )
+                        {
+                            auto it = m_sheetOrder.find( sheetHashOf( aItem ) );
+                            return it != m_sheetOrder.end() ? it->second : INT_MAX;
+                        };
+
+                return order( a ) < order( b );
+            } );
+
+    if( wxSizer* sizer = m_markerDataView->GetContainingSizer() )
+    {
+        int index = 0;
+
+        for( wxSizerItem* item : sizer->GetChildren() )
+        {
+            if( item->GetWindow() == m_markerDataView )
+                break;
+
+            ++index;
+        }
+
+        sizer->Insert( index, m_filterBar, 0, wxEXPAND | wxTOP | wxBOTTOM | wxRIGHT | wxLEFT, 5 );
+    }
+
+    if( EESCHEMA_SETTINGS* cfg = GetAppSettings<EESCHEMA_SETTINGS>( "eeschema" ) )
+    {
+        m_filterBar->SetGroupBy( cfg->m_ERCDialog.group_by );
+        m_filterBar->SetSortBy( cfg->m_ERCDialog.sort_by );
+    }
+
+    m_markerTreeModel->SetPrepareHook( [this]() { rebuildSheetCache(); } );
+    m_filterBar->SetOnChanged( [this]() { updateDisplayedCounts(); } );
+
+    updateSheetScopes();
+    m_filterBar->ApplyToModel();
+}
+
+
+void DIALOG_ERC::rebuildSheetCache()
+{
+    m_sheetLabels.clear();
+    m_sheetOrder.clear();
+    m_screenSheets.clear();
+
+    int order = 0;
+
+    for( const SCH_SHEET_PATH& path : m_parent->Schematic().BuildSheetListSortedByPageNumbers() )
+    {
+        size_t hash = path.GetCurrentHash();
+
+        m_sheetLabels[hash] = wxString::Format( _( "Page %s: %s" ), path.GetPageNumber(),
+                                                path.PathHumanReadable( false ) );
+        m_sheetOrder[hash] = order++;
+        m_screenSheets.emplace( static_cast<const void*>( path.LastScreen() ), hash ); // keeps the first
+    }
+}
+
+
+size_t DIALOG_ERC::sheetHashOf( const std::shared_ptr<RC_ITEM>& aItem ) const
+{
+    std::shared_ptr<ERC_ITEM> ercItem = std::static_pointer_cast<ERC_ITEM>( aItem );
+
+    if( ercItem->IsSheetSpecific() )
+        return ercItem->GetSpecificSheetPath().GetCurrentHash();
+
+    if( SCH_MARKER* marker = dynamic_cast<SCH_MARKER*>( aItem->GetParent() ) )
+    {
+        auto it = m_screenSheets.find( dynamic_cast<SCH_SCREEN*>( marker->GetParent() ) );
+
+        if( it != m_screenSheets.end() )
+            return it->second;
+    }
+
+    return 0;
+}
+
+
+void DIALOG_ERC::updateSheetScopes()
+{
+    rebuildSheetCache();
+
+    std::vector<std::pair<wxString, RC_FILTER_BAR::ITEM_FILTER_FN>> scopes;
+
+    scopes.emplace_back( _( "All sheets" ), nullptr );
+    scopes.emplace_back( _( "Current sheet" ),
+            [this]( const std::shared_ptr<RC_ITEM>& aItem )
+            {
+                return sheetHashOf( aItem ) == m_parent->GetCurrentSheet().GetCurrentHash();
+            } );
+
+    // Same order as the sheet cache (page numbers)
+    std::vector<std::pair<int, size_t>> ordered;
+
+    for( const auto& [hash, idx] : m_sheetOrder )
+        ordered.emplace_back( idx, hash );
+
+    std::sort( ordered.begin(), ordered.end() );
+
+    if( ordered.size() > 1 )
+    {
+        for( const auto& [idx, hash] : ordered )
+        {
+            size_t sheetHash = hash;
+
+            scopes.emplace_back( m_sheetLabels[hash],
+                    [this, sheetHash]( const std::shared_ptr<RC_ITEM>& aItem )
+                    {
+                        return sheetHashOf( aItem ) == sheetHash;
+                    } );
+        }
+    }
+
+    m_filterBar->SetScopeOptions( _( "Sheet:" ), scopes );
+    m_filterBar->ApplyToModel();
 }
 
 
@@ -395,6 +543,9 @@ void DIALOG_ERC::updateDisplayedCounts()
     m_errorsBadge->UpdateNumber( numErrors, RPT_SEVERITY_ERROR );
     m_warningsBadge->UpdateNumber( numWarnings, RPT_SEVERITY_WARNING );
     m_exclusionsBadge->UpdateNumber( numExcluded, RPT_SEVERITY_EXCLUSION );
+
+    if( m_filterBar )
+        m_filterBar->UpdateStatus();
 }
 
 
@@ -615,6 +766,7 @@ void DIALOG_ERC::testErc()
     }
 
     // Update marker list:
+    updateSheetScopes();
     m_markerTreeModel->Update( m_markerProvider, getSeverities() );
 
     // Display new markers from the current screen:
@@ -710,7 +862,7 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
     SCH_EDIT_TOOL*       editTool = toolMgr->GetTool<SCH_EDIT_TOOL>();
     RC_TREE_NODE*        node = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
 
-    if( !node )
+    if( !node || !node->m_RcItem )
         return;
 
     ERC_SETTINGS& settings = m_parent->Schematic().ErcSettings();

@@ -25,6 +25,7 @@
 #define RC_ITEM_H
 
 #include <deque>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -226,7 +227,8 @@ public:
         AUX_ITEM,
         AUX_ITEM2,
         AUX_ITEM3,
-        COMMENT
+        COMMENT,
+        GROUP           ///< Heading which collects markers sharing a grouping key (no RC_ITEM)
     };
 
     RC_TREE_NODE( RC_TREE_NODE* aParent, const std::shared_ptr<RC_ITEM>& aRcItem,
@@ -258,6 +260,7 @@ public:
     HANDLE*                    m_Handle = nullptr;
     RC_TREE_NODE*              m_Parent;
     std::vector<RC_TREE_NODE*> m_Children;
+    wxString                   m_GroupLabel;      ///< Only for GROUP nodes
 };
 
 
@@ -289,6 +292,40 @@ public:
     RC_TREE_MODEL& operator=( const RC_TREE_MODEL& ) = delete;
 
     void Update( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, int aSeverities );
+
+    /// Rebuild from the current provider, e.g. after a filter, grouping or sort change.
+    void Refresh();
+
+    using ITEM_KEY_FN = std::function<wxString( const std::shared_ptr<RC_ITEM>& )>;
+    using ITEM_FILTER_FN = std::function<bool( const std::shared_ptr<RC_ITEM>& )>;
+    using ITEM_LESS_FN = std::function<bool( const std::shared_ptr<RC_ITEM>&,
+                                             const std::shared_ptr<RC_ITEM>& )>;
+
+    /**
+     * Only show markers whose text (message, type and affected item descriptions) contains
+     * every whitespace-separated term of \a aText (case-insensitive).
+     */
+    void SetFilterText( const wxString& aText );
+    void SetFilter( ITEM_FILTER_FN aFilter ) { m_filterFn = std::move( aFilter ); }
+    void SetGrouping( ITEM_KEY_FN aGroupKey ) { m_groupKeyFn = std::move( aGroupKey ); }
+    void SetSort( ITEM_LESS_FN aLess ) { m_sortFn = std::move( aLess ); }
+
+    /// Called at the start of every rebuild so callers can refresh caches used by the above.
+    void SetPrepareHook( std::function<void()> aHook ) { m_prepareFn = std::move( aHook ); }
+
+    bool IsFiltered() const { return m_filterFn || !m_filterTerms.empty(); }
+
+    /// Number of marker rows currently in the tree.
+    int GetShownMarkerCount() const { return (int) m_markers.size(); }
+
+    /// Number of markers the provider offers before text/scope filtering.
+    int GetUnfilteredMarkerCount() const;
+
+    /**
+     * Marker nodes covered by the view's selection.  Child rows resolve to their marker,
+     * group rows to all of their markers.  Duplicates are removed; display order is kept.
+     */
+    std::vector<RC_TREE_NODE*> GetSelectedMarkers() const;
 
     void ExpandAll();
 
@@ -349,6 +386,20 @@ public:
     void DeleteItems( bool aCurrentOnly, bool aIncludeExclusions, bool aDeep );
 
 protected:
+    /**
+     * Text shown for \a aNode.  Derived models override this to resolve item descriptions in
+     * their own context; it is also what the text filter searches.
+     */
+    virtual wxString getNodeText( const RC_TREE_NODE* aNode ) const;
+
+    wxString groupText( const RC_TREE_NODE* aNode ) const;
+
+    RC_TREE_NODE* createMarkerNode( RC_TREE_NODE* aParent, const std::shared_ptr<RC_ITEM>& aRcItem );
+    bool          matchesFilterText( const RC_TREE_NODE* aMarkerNode ) const;
+
+    /// Remove a marker row (and its group row if that becomes empty), notifying the view.
+    void          removeMarkerNode( RC_TREE_NODE* aMarkerNode );
+
     RC_TREE_NODE* createNode( RC_TREE_NODE* aParent, const std::shared_ptr<RC_ITEM>& aRcItem,
                               RC_TREE_NODE::NODE_TYPE aType );
     void          retireNodeTree( RC_TREE_NODE* aNode );
@@ -378,6 +429,15 @@ protected:
     /// deque keeps existing handle addresses valid as more are appended.
     std::deque<RC_TREE_NODE::HANDLE>   m_handles;
     std::vector<RC_TREE_NODE*>         m_tree;              // I own this
+
+    /// Every marker node in display order (owned through m_tree).
+    std::vector<RC_TREE_NODE*>         m_markers;
+
+    std::vector<wxString>              m_filterTerms;       // lower-case
+    ITEM_FILTER_FN                     m_filterFn;
+    ITEM_KEY_FN                        m_groupKeyFn;
+    ITEM_LESS_FN                       m_sortFn;
+    std::function<void()>              m_prepareFn;
 };
 
 #endif      // RC_ITEM_H

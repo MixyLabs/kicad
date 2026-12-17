@@ -52,6 +52,7 @@
 #include <widgets/std_bitmap_button.h>
 #include <widgets/progress_reporter_base.h>
 #include <widgets/wx_html_report_box.h>
+#include <widgets/rc_filter_bar.h>
 #include <view/view_controls.h>
 #include <dialogs/panel_setup_rules_base.h>
 #include <dialogs/dialog_text_entry.h>
@@ -84,6 +85,7 @@ DIALOG_DRC::DIALOG_DRC( PCB_EDIT_FRAME* aEditorFrame, wxWindow* aParent ) :
         m_markersTreeModel( nullptr ),
         m_unconnectedTreeModel( nullptr ),
         m_fpWarningsTreeModel( nullptr ),
+        m_filterBar( nullptr ),
         m_updateThrottle( std::chrono::milliseconds( 100 ) ),
         m_yieldThrottle( std::chrono::milliseconds( 2000 ) ),
         m_drcStatusBar( nullptr ),
@@ -118,6 +120,7 @@ DIALOG_DRC::DIALOG_DRC( PCB_EDIT_FRAME* aEditorFrame, wxWindow* aParent ) :
 
     m_markersTreeModel = new RC_TREE_MODEL( m_frame, m_markerDataView );
     m_markerDataView->AssociateModel( m_markersTreeModel );
+    createFilterBar();
 
     m_unconnectedTreeModel = new RC_TREE_MODEL( m_frame, m_unconnectedDataView );
     m_unconnectedDataView->AssociateModel( m_unconnectedTreeModel );
@@ -189,6 +192,8 @@ DIALOG_DRC::~DIALOG_DRC()
         cfg->m_DRCDialog.report_all_track_errors = m_report_all_track_errors;
         cfg->m_DRCDialog.crossprobe = m_crossprobe;
         cfg->m_DRCDialog.scroll_on_crossprobe = m_scroll_on_crossprobe;
+        cfg->m_DRCDialog.group_by = m_filterBar->GetGroupBy();
+        cfg->m_DRCDialog.sort_by = m_filterBar->GetSortBy();
     }
 
     m_frame->ClearFocus();
@@ -202,6 +207,9 @@ DIALOG_DRC::~DIALOG_DRC()
     for( int ii = 0; ii < m_ignoredList->GetItemCount(); ++ii )
         g_lastIgnored.push_back( { m_ignoredList->GetItemText( ii ), m_ignoredList->GetItemData( ii ) } );
 
+    m_markersTreeModel->SetGrouping( nullptr );
+    m_markersTreeModel->SetSort( nullptr );
+    m_markersTreeModel->SetFilter( nullptr );
     m_markersTreeModel->DecRef();
     m_unconnectedTreeModel->DecRef();
     m_fpWarningsTreeModel->DecRef();
@@ -370,6 +378,12 @@ void DIALOG_DRC::OnCharHook( wxKeyEvent& aEvt )
         if( hotkey == ACTIONS::excludeMarker.GetHotKey() )
         {
             ExcludeMarker();
+            return;
+        }
+
+        if( hotkey == ( MD_CTRL + 'F' ) && m_Notebook->GetSelection() == 0 )
+        {
+            m_filterBar->FocusSearch();
             return;
         }
     }
@@ -548,9 +562,9 @@ void DIALOG_DRC::OnDRCItemSelected( wxDataViewEvent& aEvent )
     BOARD*        board = m_frame->GetBoard();
     RC_TREE_NODE* node = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
 
-    if( !node )
+    if( !node || !node->m_RcItem )
     {
-        // list is being freed; don't do anything with null ptrs
+        // list is being freed (or a group heading was selected); nothing to cross-probe
 
         aEvent.Skip();
         return;
@@ -713,7 +727,7 @@ void DIALOG_DRC::OnDRCItemRClick( wxDataViewEvent& aEvent )
     DRC_TOOL*              drcTool = toolMgr->GetTool<DRC_TOOL>();
     RC_TREE_NODE*          node = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
 
-    if( !node )
+    if( !node || !node->m_RcItem )
         return;
 
     std::shared_ptr<RC_ITEM>           rcItem = node->m_RcItem;
@@ -1499,4 +1513,70 @@ void DIALOG_DRC::updateDisplayedCounts()
 
     m_exclusionsBadge->SetMaximumNumber( numExcluded );
     m_exclusionsBadge->UpdateNumber( numExcluded, RPT_SEVERITY_EXCLUSION );
+
+    if( m_filterBar )
+        m_filterBar->UpdateStatus();
+}
+
+
+void DIALOG_DRC::createFilterBar()
+{
+    m_filterBar = new RC_FILTER_BAR( m_markerDataView->GetParent(), m_markersTreeModel );
+
+    auto layerOf =
+            []( const std::shared_ptr<RC_ITEM>& aItem ) -> int
+            {
+                if( PCB_MARKER* marker = dynamic_cast<PCB_MARKER*>( aItem->GetParent() ) )
+                    return marker->GetLayer();
+
+                return UNDEFINED_LAYER;
+            };
+
+    m_filterBar->AddGroupOption( _( "Layer" ),
+            [this, layerOf]( const std::shared_ptr<RC_ITEM>& aItem ) -> wxString
+            {
+                int layer = layerOf( aItem );
+
+                if( layer < 0 )
+                    return _( "No layer" );
+
+                return m_currentBoard->GetLayerName( ToLAYER_ID( layer ) );
+            } );
+
+    m_filterBar->AddGroupOption( _( "Rule" ),
+            []( const std::shared_ptr<RC_ITEM>& aItem ) -> wxString
+            {
+                wxString rule = aItem->GetViolatingRuleDesc( true );
+                return rule.IsEmpty() ? wxString( _( "No rule" ) ) : rule;
+            } );
+
+    m_filterBar->AddSortOption( _( "Layer" ),
+            [layerOf]( const std::shared_ptr<RC_ITEM>& a, const std::shared_ptr<RC_ITEM>& b )
+            {
+                return layerOf( a ) < layerOf( b );
+            } );
+
+    if( wxSizer* sizer = m_markerDataView->GetContainingSizer() )
+    {
+        int index = 0;
+
+        for( wxSizerItem* item : sizer->GetChildren() )
+        {
+            if( item->GetWindow() == m_markerDataView )
+                break;
+
+            ++index;
+        }
+
+        sizer->Insert( index, m_filterBar, 0, wxEXPAND | wxTOP | wxBOTTOM | wxRIGHT | wxLEFT, 5 );
+    }
+
+    if( PCBNEW_SETTINGS* cfg = m_frame->GetPcbNewSettings() )
+    {
+        m_filterBar->SetGroupBy( cfg->m_DRCDialog.group_by );
+        m_filterBar->SetSortBy( cfg->m_DRCDialog.sort_by );
+    }
+
+    m_filterBar->SetOnChanged( [this]() { updateDisplayedCounts(); } );
+    m_filterBar->ApplyToModel();
 }

@@ -24,6 +24,8 @@
 
 #pragma once
 
+#include <map>
+
 #include <wx/htmllbox.h>
 
 #include <dialog_erc_base.h>
@@ -40,6 +42,7 @@ wxDECLARE_EVENT( EDA_EVT_CLOSE_ERC_DIALOG, wxCommandEvent );
 
 
 class SCH_MARKER;
+class RC_FILTER_BAR;
 
 
 class DIALOG_ERC : public DIALOG_ERC_BASE, PROGRESS_REPORTER_BASE
@@ -103,6 +106,11 @@ private:
     void syncCheckboxes();
     void updateDisplayedCounts();
 
+    void   createFilterBar();
+    void   rebuildSheetCache();
+    void   updateSheetScopes();
+    size_t sheetHashOf( const std::shared_ptr<RC_ITEM>& aItem ) const;
+
 private:
     SCH_EDIT_FRAME*    m_parent;
     SCHEMATIC*         m_currentSchematic;
@@ -121,4 +129,11 @@ private:
     bool               m_crossprobe;
     bool               m_scroll_on_crossprobe;
     bool               m_showAllErrors;
+
+    RC_FILTER_BAR*     m_filterBar;
+
+    // Sheet lookups for the filter bar; keyed by SCH_SHEET_PATH hash, rebuilt on every refresh.
+    std::map<size_t, wxString>    m_sheetLabels;
+    std::map<size_t, int>         m_sheetOrder;
+    std::map<const void*, size_t> m_screenSheets;    // first sheet path using each screen
 };

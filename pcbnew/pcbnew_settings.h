@@ -177,6 +177,8 @@ public:
         bool report_all_track_errors;
         bool crossprobe;
         bool scroll_on_crossprobe;
+        int  group_by;
+        int  sort_by;
     };
 
     struct FOOTPRINT_CHOOSER

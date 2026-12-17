@@ -388,14 +388,29 @@ std::shared_ptr<ERC_ITEM> ERC_ITEM::Create( int aErrorCode )
 void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
                                unsigned int aCol ) const
 {
-    SCH_EDIT_FRAME*           schEditFrame = static_cast<SCH_EDIT_FRAME*>( m_editFrame );
-    const RC_TREE_NODE*       node = ToNode( aItem );
+    const RC_TREE_NODE* node = ToNode( aItem );
 
-    if( !node || !node->m_RcItem )
+    if( !node )
     {
         aVariant = wxEmptyString;
         return;
     }
+
+    wxString msg = getNodeText( node );
+    msg.Replace( wxS( "\n" ), wxS( " " ) );
+    aVariant = msg;
+}
+
+
+wxString ERC_TREE_MODEL::getNodeText( const RC_TREE_NODE* node ) const
+{
+    SCH_EDIT_FRAME* schEditFrame = static_cast<SCH_EDIT_FRAME*>( m_editFrame );
+
+    if( node->m_Type == RC_TREE_NODE::GROUP )
+        return groupText( node );
+
+    if( !node->m_RcItem )
+        return wxEmptyString;
 
     std::shared_ptr<ERC_ITEM> ercItem = std::static_pointer_cast<ERC_ITEM>( node->m_RcItem );
     MARKER_BASE*              marker = ercItem->GetParent();
@@ -490,10 +505,12 @@ void ERC_TREE_MODEL::GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
             msg = marker->GetComment();
 
         break;
+
+    case RC_TREE_NODE::GROUP:
+        break;
     }
 
-    msg.Replace( wxS( "\n" ), wxS( " " ) );
-    aVariant = msg;
+    return msg;
 }
 
 

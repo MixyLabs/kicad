@@ -51,6 +51,9 @@ public:
      */
     void GetValue( wxVariant& aVariant, wxDataViewItem const& aItem,
                    unsigned int aCol ) const override;
+
+protected:
+    wxString getNodeText( const RC_TREE_NODE* aNode ) const override;
 };
 
 class ERC_ITEM : public RC_ITEM
