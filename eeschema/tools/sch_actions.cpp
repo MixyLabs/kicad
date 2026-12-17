@@ -917,6 +917,15 @@ TOOL_ACTION SCH_ACTIONS::renameNet( TOOL_ACTION_ARGS()
                      "the whole hierarchy" ) )
         .Icon( BITMAPS::text ) );
 
+TOOL_ACTION SCH_ACTIONS::changeBusSignature( TOOL_ACTION_ARGS()
+        .Name( "eeschema.EditorControl.changeBusSignature" )
+        .Scope( AS_GLOBAL )
+        .DefaultHotkey( MD_CTRL + WXK_F6 )
+        .FriendlyName( _( "Change Bus Signature..." ) )
+        .Tooltip( _( "Reorder, add, remove or rename the members of a bus group, or change "
+                     "its prefix, updating every label that uses it" ) )
+        .Icon( BITMAPS::add_bus ) );
+
 TOOL_ACTION SCH_ACTIONS::findNetInInspector( TOOL_ACTION_ARGS()
         .Name( "eeschema.InteractiveEdit.findNetInInspector" )
         .Scope( AS_GLOBAL )

@@ -105,6 +105,10 @@ public:
     int AssignNetclass( const TOOL_EVENT& aEvent );
     int CreateBusAlias( const TOOL_EVENT& aEvent );
     int RenameNet( const TOOL_EVENT& aEvent );
+    int ChangeBusSignature( const TOOL_EVENT& aEvent );
+
+    /// Connection of the selected item, or of the item under the cursor if nothing is selected.
+    SCH_CONNECTION* connectionForRefactor();
     int FindNetInInspector( const TOOL_EVENT& aEvent );
 
     int Undo( const TOOL_EVENT& aEvent );

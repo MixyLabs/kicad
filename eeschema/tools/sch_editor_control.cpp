@@ -80,6 +80,8 @@
 #include <tools/sch_actions.h>
 #include <net_refactor.h>
 #include <dialogs/dialog_rename_net.h>
+#include <dialogs/dialog_bus_signature.h>
+#include <bus_refactor.h>
 #include <tools/sch_selection.h>
 #include <tools/sch_selection_tool.h>
 #include <tools/sch_tool_utils.h>
@@ -1343,7 +1345,7 @@ int SCH_EDITOR_CONTROL::AssignNetclass( const TOOL_EVENT& aEvent )
 }
 
 
-int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
+SCH_CONNECTION* SCH_EDITOR_CONTROL::connectionForRefactor()
 {
     SCH_SELECTION_TOOL* selTool = m_toolMgr->GetTool<SCH_SELECTION_TOOL>();
     SCH_SELECTION&      selection = selTool->GetSelection();
@@ -1371,6 +1373,14 @@ int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
         else if( !symbol )
             conn = item->Connection();
     }
+
+    return conn;
+}
+
+
+int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
+{
+    SCH_CONNECTION* conn = connectionForRefactor();
 
     if( !conn || conn->Name().IsEmpty() )
     {
@@ -1425,6 +1435,39 @@ int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
     }
 
     m_frame->SetStatusText( wxString::Format( _( "Renamed net on %d item(s)." ), changed ) );
+    return 0;
+}
+
+
+int SCH_EDITOR_CONTROL::ChangeBusSignature( const TOOL_EVENT& aEvent )
+{
+    SCH_CONNECTION* conn = connectionForRefactor();
+
+    if( !conn || !conn->IsBus() )
+    {
+        m_frame->ShowInfoBarError( _( "Select a bus wire or bus label to change its signature." ),
+                                   true );
+        return 0;
+    }
+
+    BUS_SIGNATURE_CHANGER changer( m_frame );
+    wxString              error;
+
+    if( !changer.Collect( conn, &error ) )
+    {
+        m_frame->ShowInfoBarError( error, true );
+        return 0;
+    }
+
+    DIALOG_BUS_SIGNATURE dlg( m_frame, changer );
+
+    if( dlg.ShowModal() != wxID_OK )
+        return 0;
+
+    int changed = changer.Apply( dlg.GetEdits(), dlg.GetEnabled() );
+
+    m_frame->SetStatusText( wxString::Format( _( "Changed bus signature on %d item(s)." ),
+                                              changed ) );
     return 0;
 }
 
@@ -3737,6 +3780,7 @@ void SCH_EDITOR_CONTROL::setTransitions()
     Go( &SCH_EDITOR_CONTROL::AssignNetclass,          SCH_ACTIONS::assignNetclass.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::CreateBusAlias,          SCH_ACTIONS::createBusAlias.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::RenameNet,               SCH_ACTIONS::renameNet.MakeEvent() );
+    Go( &SCH_EDITOR_CONTROL::ChangeBusSignature,      SCH_ACTIONS::changeBusSignature.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::FindNetInInspector,      SCH_ACTIONS::findNetInInspector.MakeEvent() );
 
     Go( &SCH_EDITOR_CONTROL::Undo,                    ACTIONS::undo.MakeEvent() );

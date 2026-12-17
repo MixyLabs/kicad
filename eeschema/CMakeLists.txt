@@ -133,6 +133,7 @@ set( EESCHEMA_DLGS
     dialogs/dialog_junction_props_base.cpp
     dialogs/dialog_label_properties.cpp
     dialogs/dialog_rename_net.cpp
+    dialogs/dialog_bus_signature.cpp
     dialogs/dialog_label_properties_base.cpp
     dialogs/dialog_lib_edit_pin_table.cpp
     dialogs/dialog_lib_edit_pin_table_base.cpp
@@ -479,6 +480,7 @@ set( EESCHEMA_SRCS
     tools/sch_edit_tool.cpp
     tools/sch_editor_control.cpp
     net_refactor.cpp
+    bus_refactor.cpp
     tools/sch_editor_conditions.cpp
     tools/sch_find_replace_tool.cpp
     tools/sch_group_tool.cpp
