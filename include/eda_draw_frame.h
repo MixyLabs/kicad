@@ -50,6 +50,7 @@ class TOOL_MENU;
 class APP_SETTINGS_BASE;
 class wxFindReplaceData;
 class SEARCH_PANE;
+class SEARCH_HANDLER;
 class HOTKEY_CYCLE_POPUP;
 class PROPERTIES_PANEL;
 class NET_INSPECTOR_PANEL;
@@ -318,6 +319,15 @@ public:
     virtual void FocusOnItem( EDA_ITEM* aItem, bool aAllowScroll = true ) {}
 
     virtual void ClearFocus() { FocusOnItem( nullptr ); }
+
+    /**
+     * Object sources for the Search Everywhere popup (double-Shift).  The popup always adds
+     * an Actions tab; editors add their own symbols, footprints, nets, etc.
+     */
+    virtual std::vector<std::shared_ptr<SEARCH_HANDLER>> GetSearchEverywhereHandlers()
+    {
+        return {};
+    }
 
     /**
      * Construct a "basic" menu for a tool, containing only items that apply to all tools

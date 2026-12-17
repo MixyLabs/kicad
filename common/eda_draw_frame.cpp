@@ -33,6 +33,7 @@
 #include <dialog_shim.h>
 #include <dialogs/hotkey_cycle_popup.h>
 #include <eda_draw_frame.h>
+#include <widgets/search_everywhere.h>
 #include <eda_search_data.h>
 #include <file_history.h>
 #include <gal/graphics_abstraction_layer.h>
@@ -174,11 +175,15 @@ EDA_DRAW_FRAME::EDA_DRAW_FRAME( KIWAY* aKiway, wxWindow* aParent, FRAME_T aFrame
 
               aEvent.Skip();
           } );
+
+    SEARCH_EVERYWHERE_DIALOG::InstallDoubleShiftTrigger();
 }
 
 
 EDA_DRAW_FRAME::~EDA_DRAW_FRAME()
 {
+    SEARCH_EVERYWHERE_DIALOG::RemoveDoubleShiftTrigger();
+
     if( !m_openGLFailureOccured )
         saveCanvasTypeSetting( m_canvasType );
 

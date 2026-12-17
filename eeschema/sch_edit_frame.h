@@ -824,6 +824,8 @@ public:
 
     void FocusOnItem( EDA_ITEM* aItem, bool aAllowScroll = true ) override;
 
+    std::vector<std::shared_ptr<SEARCH_HANDLER>> GetSearchEverywhereHandlers() override;
+
     bool IsSyncingSelection() { return m_syncingPcbToSchSelection; }
 
     /**

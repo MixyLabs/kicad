@@ -37,6 +37,7 @@
 #include <gal/graphics_abstraction_layer.h>
 #include <base_screen.h>
 #include <tool/common_control.h>
+#include <widgets/search_everywhere.h>
 
 #include <api/api_plugin_manager.h>
 #include <id.h>
@@ -372,6 +373,28 @@ int COMMON_CONTROL::About( const TOOL_EVENT& aEvent )
 }
 
 
+int COMMON_CONTROL::SearchEverywhere( const TOOL_EVENT& aEvent )
+{
+    EDA_DRAW_FRAME* frame = dynamic_cast<EDA_DRAW_FRAME*>( m_frame );
+
+    if( !frame )
+        return 0;
+
+    // Already open (e.g. double-Shift pressed inside the popup)
+    if( wxWindow::FindWindowByName( wxS( "SearchEverywhereDialog" ), frame ) )
+        return 0;
+
+    SEARCH_EVERYWHERE_DIALOG dlg( frame, frame->GetSearchEverywhereHandlers(),
+                                  aEvent.IsAction( &ACTIONS::findAction ) );
+    dlg.SetName( wxS( "SearchEverywhereDialog" ) );
+
+    if( dlg.ShowModal() == wxID_OK )
+        dlg.Execute();
+
+    return 0;
+}
+
+
 int COMMON_CONTROL::ListHotKeys( const TOOL_EVENT& aEvent )
 {
     DisplayHotkeyList( m_frame );
@@ -465,6 +488,8 @@ void COMMON_CONTROL::setTransitions()
     Go( &COMMON_CONTROL::ShowHelp,           ACTIONS::gettingStarted.MakeEvent() );
     Go( &COMMON_CONTROL::ShowHelp,           ACTIONS::help.MakeEvent() );
     Go( &COMMON_CONTROL::ListHotKeys,        ACTIONS::listHotKeys.MakeEvent() );
+    Go( &COMMON_CONTROL::SearchEverywhere,   ACTIONS::searchEverywhere.MakeEvent() );
+    Go( &COMMON_CONTROL::SearchEverywhere,   ACTIONS::findAction.MakeEvent() );
     Go( &COMMON_CONTROL::GetInvolved,        ACTIONS::getInvolved.MakeEvent() );
     Go( &COMMON_CONTROL::Donate,             ACTIONS::donate.MakeEvent() );
     Go( &COMMON_CONTROL::ReportBug,          ACTIONS::reportBug.MakeEvent() );

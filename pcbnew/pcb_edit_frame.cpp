@@ -126,6 +126,7 @@
 #include <widgets/appearance_controls.h>
 #include <widgets/pcb_design_block_pane.h>
 #include <widgets/pcb_search_pane.h>
+#include <widgets/search_handlers.h>
 #include <widgets/wx_infobar.h>
 #include <widgets/panel_selection_filter.h>
 #include <widgets/pcb_properties_panel.h>
@@ -3468,4 +3469,14 @@ bool PCB_EDIT_FRAME::DoAutoSave()
     // flushing zone fills or router state) they can be added here before calling the
     // base class method.
     return EDA_BASE_FRAME::doAutoSave();
+}
+
+
+std::vector<std::shared_ptr<SEARCH_HANDLER>> PCB_EDIT_FRAME::GetSearchEverywhereHandlers()
+{
+    return { std::make_shared<FOOTPRINT_SEARCH_HANDLER>( this ),
+             std::make_shared<NETS_SEARCH_HANDLER>( this ),
+             std::make_shared<ZONE_SEARCH_HANDLER>( this ),
+             std::make_shared<TEXT_SEARCH_HANDLER>( this ),
+             std::make_shared<GROUP_SEARCH_HANDLER>( this ) };
 }

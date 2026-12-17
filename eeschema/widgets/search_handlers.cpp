@@ -26,6 +26,9 @@
 #include <sch_text.h>
 #include <sch_textbox.h>
 #include <schematic.h>
+#include <sch_sheet.h>
+#include <connection_graph.h>
+#include <wx/tokenzr.h>
 #include <string_utils.h>
 #include <tool/tool_manager.h>
 #include "search_handlers.h"
@@ -557,4 +560,176 @@ wxString GROUP_SEARCH_HANDLER::getResultCell( const SCH_SEARCH_HIT& aHit, int aC
         return m_frame->MessageTextFromValue( group->GetPosition().y );
 
     return wxEmptyString;
+}
+
+
+SHEET_SEARCH_HANDLER::SHEET_SEARCH_HANDLER( SCH_EDIT_FRAME* aFrame ) :
+        SCH_SEARCH_HANDLER( _HKI( "Sheets" ), aFrame )
+{
+    m_columns.emplace_back( _HKI( "Name" ), 6, wxLIST_FORMAT_LEFT );
+    m_columns.emplace_back( _HKI( "File" ), 8, wxLIST_FORMAT_LEFT );
+    m_columns.emplace_back( _HKI( "Page" ), 2, wxLIST_FORMAT_CENTER );
+}
+
+
+int SHEET_SEARCH_HANDLER::Search( const wxString& aQuery )
+{
+    m_hitlist.clear();
+
+    wxString query = aQuery.Lower();
+
+    FindAll(
+            [&]( SCH_ITEM* item, SCH_SHEET_PATH* sheet )
+            {
+                if( item->Type() != SCH_SHEET_T )
+                    return false;
+
+                SCH_SHEET* schSheet = static_cast<SCH_SHEET*>( item );
+
+                return query.IsEmpty()
+                       || schSheet->GetShownName( false ).Lower().Contains( query )
+                       || schSheet->GetFileName().Lower().Contains( query );
+            } );
+
+    return (int) m_hitlist.size();
+}
+
+
+wxString SHEET_SEARCH_HANDLER::getResultCell( const SCH_SEARCH_HIT& aHit, int aCol )
+{
+    SCH_SHEET* sheet = dynamic_cast<SCH_SHEET*>( aHit.item );
+
+    if( !sheet )
+        return wxEmptyString;
+
+    if( aCol == 0 )
+        return sheet->GetShownName( false );
+    else if( aCol == 1 )
+        return sheet->GetFileName();
+    else if( aCol == 2 )
+    {
+        SCH_SHEET_PATH child = *aHit.sheetPath;
+        child.push_back( sheet );
+        return child.GetPageNumber();
+    }
+
+    return wxEmptyString;
+}
+
+
+void SHEET_SEARCH_HANDLER::SelectItems( std::vector<long>& aItemRows )
+{
+    if( aItemRows.size() != 1 || aItemRows[0] < 0 || aItemRows[0] >= (long) m_hitlist.size() )
+    {
+        SCH_SEARCH_HANDLER::SelectItems( aItemRows );
+        return;
+    }
+
+    const SCH_SEARCH_HIT& hit = m_hitlist[aItemRows[0]];
+    SCH_SHEET_PATH        child = *hit.sheetPath;
+
+    child.push_back( static_cast<SCH_SHEET*>( hit.item ) );
+
+    m_frame->GetToolManager()->RunAction( ACTIONS::selectionClear );
+    m_frame->GetToolManager()->RunAction<SCH_SHEET_PATH*>( SCH_ACTIONS::changeSheet, &child );
+}
+
+
+NET_SEARCH_HANDLER::NET_SEARCH_HANDLER( SCH_EDIT_FRAME* aFrame ) :
+        SEARCH_HANDLER( _HKI( "Nets" ) ),
+        m_frame( aFrame )
+{
+    m_columns.emplace_back( _HKI( "Name" ), 6, wxLIST_FORMAT_LEFT );
+    m_columns.emplace_back( _HKI( "Page" ), 2, wxLIST_FORMAT_CENTER );
+}
+
+
+int NET_SEARCH_HANDLER::Search( const wxString& aQuery )
+{
+    m_hits.clear();
+
+    CONNECTION_GRAPH* graph = m_frame->Schematic().ConnectionGraph();
+
+    if( !graph )
+        return 0;
+
+    wxArrayString terms = wxStringTokenize( aQuery.Lower(), wxS( " " ), wxTOKEN_STRTOK );
+
+    for( const auto& [key, subgraphs] : graph->GetNetMap() )
+    {
+        if( key.Name.IsEmpty() || subgraphs.empty() )
+            continue;
+
+        wxString shown = UnescapeString( key.Name );
+        wxString lower = shown.Lower();
+        bool     match = true;
+
+        for( const wxString& term : terms )
+        {
+            if( !lower.Contains( term ) )
+            {
+                match = false;
+                break;
+            }
+        }
+
+        if( !match )
+            continue;
+
+        // Prefer a subgraph with a real driver so there is something to show.
+        const CONNECTION_SUBGRAPH* best = subgraphs.front();
+
+        for( const CONNECTION_SUBGRAPH* sg : subgraphs )
+        {
+            if( sg->GetDriver() )
+            {
+                best = sg;
+                break;
+            }
+        }
+
+        m_hits.push_back( { key.Name, shown, best->GetSheet(), best->GetDriver() } );
+    }
+
+    std::sort( m_hits.begin(), m_hits.end(),
+               []( const NET_HIT& a, const NET_HIT& b )
+               {
+                   return StrNumCmp( a.shownName, b.shownName, true ) < 0;
+               } );
+
+    return (int) m_hits.size();
+}
+
+
+wxString NET_SEARCH_HANDLER::GetResultCell( int aRow, int aCol )
+{
+    if( aRow < 0 || aRow >= (int) m_hits.size() )
+        return wxEmptyString;
+
+    if( aCol == 0 )
+        return m_hits[aRow].shownName;
+    else if( aCol == 1 )
+        return m_hits[aRow].sheet.GetPageNumber();
+
+    return wxEmptyString;
+}
+
+
+void NET_SEARCH_HANDLER::SelectItems( std::vector<long>& aItemRows )
+{
+    if( aItemRows.empty() || aItemRows[0] < 0 || aItemRows[0] >= (long) m_hits.size() )
+        return;
+
+    NET_HIT& hit = m_hits[aItemRows[0]];
+
+    m_frame->GetToolManager()->RunAction( ACTIONS::selectionClear );
+
+    if( hit.driver && !hit.sheet.empty() && hit.sheet != m_frame->GetCurrentSheet() )
+        m_frame->GetToolManager()->RunAction<SCH_SHEET_PATH*>( SCH_ACTIONS::changeSheet, &hit.sheet );
+
+    m_frame->SetHighlightedConnection( hit.name );
+    m_frame->GetToolManager()->RunAction( SCH_ACTIONS::updateNetHighlighting );
+
+    if( hit.driver )
+        m_frame->FocusOnItem( const_cast<SCH_ITEM*>( hit.driver ) );
 }

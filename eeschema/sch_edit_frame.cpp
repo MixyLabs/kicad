@@ -108,6 +108,7 @@
 #include <widgets/bitmap_button.h>
 #include <widgets/sch_properties_panel.h>
 #include <widgets/sch_search_pane.h>
+#include <widgets/search_handlers.h>
 #include <wildcards_and_files_ext.h>
 #include <wx/cmdline.h>
 #include <wx/app.h>
@@ -2216,6 +2217,18 @@ bool SCH_EDIT_FRAME::GetShowAllPins() const
 {
     EESCHEMA_SETTINGS* cfg = eeconfig();
     return cfg && cfg->m_Appearance.show_hidden_pins;
+}
+
+
+std::vector<std::shared_ptr<SEARCH_HANDLER>> SCH_EDIT_FRAME::GetSearchEverywhereHandlers()
+{
+    return { std::make_shared<SYMBOL_SEARCH_HANDLER>( this ),
+             std::make_shared<NET_SEARCH_HANDLER>( this ),
+             std::make_shared<LABEL_SEARCH_HANDLER>( this ),
+             std::make_shared<SHEET_SEARCH_HANDLER>( this ),
+             std::make_shared<POWER_SEARCH_HANDLER>( this ),
+             std::make_shared<TEXT_SEARCH_HANDLER>( this ),
+             std::make_shared<GROUP_SEARCH_HANDLER>( this ) };
 }
 
 

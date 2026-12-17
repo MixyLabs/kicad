@@ -129,4 +129,45 @@ protected:
     wxString getResultCell( const SCH_SEARCH_HIT& hit, int aCol ) override;
 };
 
+class SHEET_SEARCH_HANDLER : public SCH_SEARCH_HANDLER
+{
+public:
+    SHEET_SEARCH_HANDLER( SCH_EDIT_FRAME* aFrame );
+
+    int  Search( const wxString& aQuery ) override;
+
+    /// Enter the sheet rather than selecting its symbol on the parent page.
+    void SelectItems( std::vector<long>& aItemRows ) override;
+
+protected:
+    wxString getResultCell( const SCH_SEARCH_HIT& hit, int aCol ) override;
+};
+
+
+/**
+ * Nets from the connection graph.  Selecting one highlights it and shows its driver.
+ */
+class NET_SEARCH_HANDLER : public SEARCH_HANDLER
+{
+public:
+    NET_SEARCH_HANDLER( SCH_EDIT_FRAME* aFrame );
+
+    int      Search( const wxString& aQuery ) override;
+    wxString GetResultCell( int aRow, int aCol ) override;
+    void     Sort( int aCol, bool aAscending, std::vector<long>* aSelection ) override {}
+    void     SelectItems( std::vector<long>& aItemRows ) override;
+
+private:
+    struct NET_HIT
+    {
+        wxString        name;
+        wxString        shownName;
+        SCH_SHEET_PATH  sheet;
+        const SCH_ITEM* driver;
+    };
+
+    SCH_EDIT_FRAME*      m_frame;
+    std::vector<NET_HIT> m_hits;
+};
+
 #endif

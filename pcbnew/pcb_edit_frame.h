@@ -102,6 +102,8 @@ public:
      */
     bool IsContentModified() const override;
 
+    std::vector<std::shared_ptr<SEARCH_HANDLER>> GetSearchEverywhereHandlers() override;
+
     /**
      * Synchronize the environment variables from KiCad's environment into the Python interpreter.
      */

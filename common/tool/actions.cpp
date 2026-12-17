@@ -1405,6 +1405,21 @@ TOOL_ACTION ACTIONS::about( TOOL_ACTION_ARGS()
         .UIId( wxID_ABOUT )
         .Icon( BITMAPS::about ) );
 
+TOOL_ACTION ACTIONS::searchEverywhere( TOOL_ACTION_ARGS()
+        .Name( "common.SuiteControl.searchEverywhere" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Search Everywhere..." ) )
+        .Tooltip( _( "Find symbols, footprints, nets, labels and commands (press Shift twice)" ) )
+        .Icon( BITMAPS::find ) );
+
+TOOL_ACTION ACTIONS::findAction( TOOL_ACTION_ARGS()
+        .Name( "common.SuiteControl.findAction" )
+        .Scope( AS_GLOBAL )
+        .DefaultHotkey( MD_CTRL + MD_SHIFT + 'J' )
+        .FriendlyName( _( "Find Action..." ) )
+        .Tooltip( _( "Search for a command by name and run it" ) )
+        .Icon( BITMAPS::find ) );
+
 TOOL_ACTION ACTIONS::listHotKeys( TOOL_ACTION_ARGS()
         .Name( "common.SuiteControl.listHotKeys" )
         .Scope( AS_GLOBAL )
