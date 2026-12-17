@@ -43,6 +43,7 @@ wxDECLARE_EVENT( EDA_EVT_CLOSE_ERC_DIALOG, wxCommandEvent );
 
 class SCH_MARKER;
 class RC_FILTER_BAR;
+class RC_TREE_NODE;
 
 
 class DIALOG_ERC : public DIALOG_ERC_BASE, PROGRESS_REPORTER_BASE
@@ -105,6 +106,16 @@ private:
 
     void syncCheckboxes();
     void updateDisplayedCounts();
+
+    /**
+     * Markers a context-menu click on \a aNode should act on: the whole selection when the
+     * clicked row is part of a multiple selection, all members of a clicked group heading,
+     * otherwise just the clicked marker (which then becomes the sole selection).
+     */
+    std::vector<RC_TREE_NODE*> contextTargets( RC_TREE_NODE* aNode );
+    void showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets );
+    void setMarkersExcluded( const std::vector<SCH_MARKER*>& aMarkers, bool aExcluded,
+                             const wxString& aComment = wxEmptyString );
 
     void   createFilterBar();
     void   rebuildSheetCache();

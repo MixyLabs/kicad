@@ -53,6 +53,7 @@
 #include <widgets/progress_reporter_base.h>
 #include <widgets/wx_html_report_box.h>
 #include <widgets/rc_filter_bar.h>
+#include <core/kicad_algo.h>
 #include <view/view_controls.h>
 #include <dialogs/panel_setup_rules_base.h>
 #include <dialogs/dialog_text_entry.h>
@@ -727,7 +728,28 @@ void DIALOG_DRC::OnDRCItemRClick( wxDataViewEvent& aEvent )
     DRC_TOOL*              drcTool = toolMgr->GetTool<DRC_TOOL>();
     RC_TREE_NODE*          node = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
 
-    if( !node || !node->m_RcItem )
+    if( !node )
+        return;
+
+    if( aEvent.GetEventObject() == m_markerDataView )
+    {
+        std::vector<RC_TREE_NODE*> targets = contextTargets( node );
+
+        if( targets.size() > 1 )
+        {
+            showBulkMenu( targets );
+            return;
+        }
+        else if( targets.empty() )
+        {
+            return;
+        }
+
+        if( node->m_Type == RC_TREE_NODE::GROUP )
+            node = targets.front();
+    }
+
+    if( !node->m_RcItem )
         return;
 
     std::shared_ptr<RC_ITEM>           rcItem = node->m_RcItem;
@@ -1240,10 +1262,184 @@ void DIALOG_DRC::SelectMarker( const PCB_MARKER* aMarker )
 }
 
 
+std::vector<RC_TREE_NODE*> DIALOG_DRC::contextTargets( RC_TREE_NODE* aNode )
+{
+    std::vector<RC_TREE_NODE*> selected = m_markersTreeModel->GetSelectedMarkers();
+    RC_TREE_NODE*              clicked = aNode;
+
+    while( clicked && clicked->m_Type != RC_TREE_NODE::MARKER
+           && clicked->m_Type != RC_TREE_NODE::GROUP )
+    {
+        clicked = clicked->m_Parent;
+    }
+
+    if( !clicked )
+        return {};
+
+    if( clicked->m_Type == RC_TREE_NODE::GROUP )
+    {
+        bool groupSelected = m_markerDataView->IsSelected( RC_TREE_MODEL::ToItem( clicked ) );
+
+        if( groupSelected && selected.size() > 1 )
+            return selected;
+
+        return clicked->m_Children;
+    }
+
+    if( selected.size() > 1 && alg::contains( selected, clicked ) )
+        return selected;
+
+    m_markerDataView->UnselectAll();
+    m_markerDataView->Select( RC_TREE_MODEL::ToItem( aNode ) );
+    return { clicked };
+}
+
+
+void DIALOG_DRC::setMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded,
+                                     const wxString& aComment )
+{
+    bool ratsnestChanged = false;
+
+    for( PCB_MARKER* marker : aMarkers )
+    {
+        marker->SetExcluded( aExcluded, aComment );
+
+        wxString serialized = marker->SerializeToString();
+
+        if( aExcluded )
+        {
+            bds().m_DrcExclusions.insert( serialized );
+            bds().m_DrcExclusionComments[serialized] = aComment;
+        }
+        else
+        {
+            bds().m_DrcExclusions.erase( serialized );
+            bds().m_DrcExclusionComments.erase( serialized );
+        }
+
+        if( marker->GetRCItem()->GetErrorCode() == DRCE_UNCONNECTED_ITEMS )
+            ratsnestChanged = true;
+        else
+            m_frame->GetCanvas()->GetView()->Update( marker );
+    }
+
+    if( ratsnestChanged )
+    {
+        m_frame->GetBoard()->UpdateRatsnestExclusions();
+        m_frame->GetCanvas()->RedrawRatsnest();
+    }
+
+    m_markersTreeModel->Update( m_markersProvider, getSeverities() );
+    updateDisplayedCounts();
+    refreshEditor();
+    m_frame->OnModify();
+}
+
+
+void DIALOG_DRC::showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets )
+{
+    std::vector<PCB_MARKER*> included;
+    std::vector<PCB_MARKER*> excluded;
+
+    // Resolve against the board's live markers; see OnDRCItemSelected().
+    for( PCB_MARKER* marker : m_frame->GetBoard()->Markers() )
+    {
+        for( RC_TREE_NODE* node : aTargets )
+        {
+            if( marker->GetRCItem() == node->m_RcItem )
+            {
+                if( marker->IsExcluded() )
+                    excluded.push_back( marker );
+                else
+                    included.push_back( marker );
+
+                break;
+            }
+        }
+    }
+
+    enum MENU_IDS
+    {
+        ID_EXCLUDE = 4600,
+        ID_EXCLUDE_WITH_COMMENT,
+        ID_REMOVE_EXCLUSION
+    };
+
+    wxMenu menu;
+
+    if( !included.empty() )
+    {
+        menu.Append( ID_EXCLUDE, wxString::Format( _( "Exclude %d violations" ),
+                                                   (int) included.size() ) );
+        menu.Append( ID_EXCLUDE_WITH_COMMENT,
+                     wxString::Format( _( "Exclude %d violations with comment..." ),
+                                       (int) included.size() ) );
+    }
+
+    if( !excluded.empty() )
+    {
+        menu.Append( ID_REMOVE_EXCLUSION,
+                     wxString::Format( _( "Remove exclusion for %d violations" ),
+                                       (int) excluded.size() ) );
+    }
+
+    switch( GetPopupMenuSelectionFromUser( menu ) )
+    {
+    case ID_EXCLUDE:
+        setMarkersExcluded( included, true );
+        break;
+
+    case ID_EXCLUDE_WITH_COMMENT:
+    {
+        WX_TEXT_ENTRY_DIALOG dlg( this, wxEmptyString, _( "Exclusion Comment" ), wxEmptyString,
+                                  true );
+
+        if( dlg.ShowModal() != wxID_CANCEL )
+            setMarkersExcluded( included, true, dlg.GetValue() );
+
+        break;
+    }
+
+    case ID_REMOVE_EXCLUSION:
+        setMarkersExcluded( excluded, false );
+        break;
+
+    default:
+        break;
+    }
+}
+
+
 void DIALOG_DRC::ExcludeMarker()
 {
     if( !m_Notebook->IsShown() || m_Notebook->GetSelection() != 0 )
         return;
+
+    if( m_markersTreeModel->GetSelectedMarkers().size() > 1 )
+    {
+        std::vector<RC_TREE_NODE*> selected = m_markersTreeModel->GetSelectedMarkers();
+        std::vector<PCB_MARKER*>   markers;
+
+        for( PCB_MARKER* marker : m_frame->GetBoard()->Markers() )
+        {
+            if( marker->IsExcluded() )
+                continue;
+
+            for( RC_TREE_NODE* node : selected )
+            {
+                if( marker->GetRCItem() == node->m_RcItem )
+                {
+                    markers.push_back( marker );
+                    break;
+                }
+            }
+        }
+
+        if( !markers.empty() )
+            setMarkersExcluded( markers, true );
+
+        return;
+    }
 
     RC_TREE_NODE* node = RC_TREE_MODEL::ToNode( m_markerDataView->GetCurrentItem() );
 

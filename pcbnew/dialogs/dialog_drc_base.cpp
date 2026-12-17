@@ -107,7 +107,7 @@ DIALOG_DRC_BASE::DIALOG_DRC_BASE( wxWindow* parent, wxWindowID id, const wxStrin
 	bSizerViolationsBox = new wxBoxSizer( wxVERTICAL );
 
 	bSizerViolationsBox->SetMinSize( wxSize( -1,320 ) );
-	m_markerDataView = new wxDataViewCtrl( m_panelViolations, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxDV_NO_HEADER );
+	m_markerDataView = new wxDataViewCtrl( m_panelViolations, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxDV_MULTIPLE|wxDV_NO_HEADER );
 	bSizerViolationsBox->Add( m_markerDataView, 1, wxALL|wxEXPAND, 5 );
 
 

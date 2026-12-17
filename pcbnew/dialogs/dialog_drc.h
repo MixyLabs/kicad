@@ -37,6 +37,8 @@
 
 class wxStatusBar;
 class RC_FILTER_BAR;
+class RC_TREE_NODE;
+class PCB_MARKER;
 
 
 class BOARD_DESIGN_SETTINGS;
@@ -79,6 +81,12 @@ private:
     int getSeverities();
     void updateDisplayedCounts();
     void createFilterBar();
+
+    /// See DIALOG_ERC::contextTargets(); only used for the violations tree.
+    std::vector<RC_TREE_NODE*> contextTargets( RC_TREE_NODE* aNode );
+    void showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets );
+    void setMarkersExcluded( const std::vector<PCB_MARKER*>& aMarkers, bool aExcluded,
+                             const wxString& aComment = wxEmptyString );
 
     bool TransferDataToWindow() override;
 

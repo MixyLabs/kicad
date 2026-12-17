@@ -47,6 +47,7 @@
 #include <widgets/rc_filter_bar.h>
 #include <dialogs/dialog_text_entry.h>
 #include <string_utils.h>
+#include <core/kicad_algo.h>
 #include <kiplatform/ui.h>
 #include <confirm.h>
 
@@ -862,7 +863,25 @@ void DIALOG_ERC::OnERCItemRClick( wxDataViewEvent& aEvent )
     SCH_EDIT_TOOL*       editTool = toolMgr->GetTool<SCH_EDIT_TOOL>();
     RC_TREE_NODE*        node = RC_TREE_MODEL::ToNode( aEvent.GetItem() );
 
-    if( !node || !node->m_RcItem )
+    if( !node )
+        return;
+
+    std::vector<RC_TREE_NODE*> targets = contextTargets( node );
+
+    if( targets.size() > 1 )
+    {
+        showBulkMenu( targets );
+        return;
+    }
+    else if( targets.empty() )
+    {
+        return;
+    }
+
+    if( node->m_Type == RC_TREE_NODE::GROUP )
+        node = targets.front();
+
+    if( !node->m_RcItem )
         return;
 
     ERC_SETTINGS& settings = m_parent->Schematic().ErcSettings();
@@ -1220,9 +1239,149 @@ void DIALOG_ERC::centerMarkerIdleHandler( wxIdleEvent& aEvent )
 }
 
 
+std::vector<RC_TREE_NODE*> DIALOG_ERC::contextTargets( RC_TREE_NODE* aNode )
+{
+    std::vector<RC_TREE_NODE*> selected = m_markerTreeModel->GetSelectedMarkers();
+    RC_TREE_NODE*              clicked = aNode;
+
+    while( clicked && clicked->m_Type != RC_TREE_NODE::MARKER
+           && clicked->m_Type != RC_TREE_NODE::GROUP )
+    {
+        clicked = clicked->m_Parent;
+    }
+
+    if( !clicked )
+        return {};
+
+    if( clicked->m_Type == RC_TREE_NODE::GROUP )
+    {
+        bool groupSelected = m_markerDataView->IsSelected( RC_TREE_MODEL::ToItem( clicked ) );
+
+        if( groupSelected && selected.size() > 1 )
+            return selected;
+
+        return clicked->m_Children;
+    }
+
+    if( selected.size() > 1 && alg::contains( selected, clicked ) )
+        return selected;
+
+    m_markerDataView->UnselectAll();
+    m_markerDataView->Select( RC_TREE_MODEL::ToItem( aNode ) );
+    return { clicked };
+}
+
+
+void DIALOG_ERC::setMarkersExcluded( const std::vector<SCH_MARKER*>& aMarkers, bool aExcluded,
+                                     const wxString& aComment )
+{
+    for( SCH_MARKER* marker : aMarkers )
+    {
+        setMarkerExcluded( m_markerProvider, marker, aExcluded, aComment );
+        m_parent->GetCanvas()->GetView()->Update( marker );
+    }
+
+    m_markerTreeModel->Update( m_markerProvider, getSeverities() );
+    updateDisplayedCounts();
+    redrawDrawPanel();
+    m_parent->OnModify();
+}
+
+
+void DIALOG_ERC::showBulkMenu( const std::vector<RC_TREE_NODE*>& aTargets )
+{
+    std::vector<SCH_MARKER*> included;
+    std::vector<SCH_MARKER*> excluded;
+
+    for( RC_TREE_NODE* node : aTargets )
+    {
+        if( SCH_MARKER* marker = dynamic_cast<SCH_MARKER*>( node->m_RcItem->GetParent() ) )
+        {
+            if( marker->IsExcluded() )
+                excluded.push_back( marker );
+            else
+                included.push_back( marker );
+        }
+    }
+
+    enum MENU_IDS
+    {
+        ID_EXCLUDE = 4600,
+        ID_EXCLUDE_WITH_COMMENT,
+        ID_REMOVE_EXCLUSION
+    };
+
+    wxMenu menu;
+
+    if( !included.empty() )
+    {
+        menu.Append( ID_EXCLUDE, wxString::Format( _( "Exclude %d violations" ),
+                                                   (int) included.size() ) );
+        menu.Append( ID_EXCLUDE_WITH_COMMENT,
+                     wxString::Format( _( "Exclude %d violations with comment..." ),
+                                       (int) included.size() ) );
+    }
+
+    if( !excluded.empty() )
+    {
+        menu.Append( ID_REMOVE_EXCLUSION,
+                     wxString::Format( _( "Remove exclusion for %d violations" ),
+                                       (int) excluded.size() ) );
+    }
+
+    switch( GetPopupMenuSelectionFromUser( menu ) )
+    {
+    case ID_EXCLUDE:
+        setMarkersExcluded( included, true );
+        break;
+
+    case ID_EXCLUDE_WITH_COMMENT:
+    {
+        WX_TEXT_ENTRY_DIALOG dlg( this, wxEmptyString, _( "Exclusion Comment" ), wxEmptyString,
+                                  true );
+
+        if( dlg.ShowModal() != wxID_CANCEL )
+            setMarkersExcluded( included, true, dlg.GetValue() );
+
+        break;
+    }
+
+    case ID_REMOVE_EXCLUSION:
+        setMarkersExcluded( excluded, false );
+        break;
+
+    default:
+        break;
+    }
+}
+
+
 void DIALOG_ERC::ExcludeMarker( SCH_MARKER* aMarker )
 {
     SCH_MARKER* marker = aMarker;
+
+    if( !marker && m_notebook->GetSelection() == 0 )
+    {
+        std::vector<RC_TREE_NODE*> selected = m_markerTreeModel->GetSelectedMarkers();
+
+        if( selected.size() > 1 )
+        {
+            std::vector<SCH_MARKER*> markers;
+
+            for( RC_TREE_NODE* node : selected )
+            {
+                SCH_MARKER* candidate = dynamic_cast<SCH_MARKER*>( node->m_RcItem->GetParent() );
+
+                if( candidate && !candidate->IsExcluded() )
+                    markers.push_back( candidate );
+            }
+
+            if( !markers.empty() )
+                setMarkersExcluded( markers, true );
+
+            return;
+        }
+    }
 
     if( marker != nullptr )
         m_markerTreeModel->SelectMarker( marker );
