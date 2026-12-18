@@ -77,6 +77,7 @@ private:
     void onText( wxCommandEvent& aEvent );
     void onTimer( wxTimerEvent& aEvent );
     void onActivate( wxActivateEvent& aEvent );
+    void onOutsideClickTimer( wxTimerEvent& aEvent );
     void onItemActivated( wxListEvent& aEvent );
     void accept();
 
@@ -90,6 +91,11 @@ private:
     std::vector<HIT>                             m_hits;
     int                                          m_chosen;
     bool                                         m_closing;
+
+    /// A modal dialog isn't deactivated by clicks on its (disabled) parent on every platform,
+    /// so mouse presses outside the popup are polled for to dismiss it.
+    wxTimer                                      m_outsideClickTimer;
+    bool                                         m_mouseWasDown;
 };
 
 #endif // SEARCH_EVERYWHERE_H

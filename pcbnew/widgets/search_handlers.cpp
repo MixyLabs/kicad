@@ -251,10 +251,21 @@ int ZONE_SEARCH_HANDLER::Search( const wxString& aQuery )
     // Try to handle whatever the user throws at us (substring, wildcards, regex, etc.)
     frp.matchMode = EDA_SEARCH_MATCH_MODE::PERMISSIVE;
 
-    for( BOARD_ITEM* item : board->Zones() )
+    wxString lowerQuery = aQuery.Lower();
+
+    for( ZONE* zone : board->Zones() )
     {
-        if( frp.findString.IsEmpty() || item->Matches( frp, nullptr ) )
-            m_hitlist.push_back( item );
+        // Teardrops are zones internally, but not something users look for by name
+        if( zone->IsTeardropArea() )
+            continue;
+
+        // Zones are usually unnamed: also match their net and layer names (the other columns)
+        bool matches = frp.findString.IsEmpty() || zone->Matches( frp, nullptr )
+                       || getResultCell( zone, 1 ).Lower().Contains( lowerQuery )
+                       || getResultCell( zone, 2 ).Lower().Contains( lowerQuery );
+
+        if( matches )
+            m_hitlist.push_back( zone );
     }
 
     return (int) m_hitlist.size();

@@ -119,15 +119,24 @@ int matchScore( const wxString& aText, const wxString& aQuery )
 
     // Characters in order
     size_t qi = 0;
+    size_t first = 0;
+    size_t last = 0;
 
     for( size_t ti = 0; ti < text.length() && qi < query.length(); ++ti )
     {
         if( text[ti] == query[qi] )
+        {
+            if( qi == 0 )
+                first = ti;
+
+            last = ti;
             ++qi;
+        }
     }
 
+    // Scattered letters are a weak match; the more spread out, the weaker.
     if( qi == query.length() && query.length() >= 2 )
-        return 100;
+        return 100 - std::min<int>( 90, ( last - first + 1 ) - query.length() );
 
     return 0;
 }
@@ -218,11 +227,16 @@ public:
         std::stable_sort( m_hits.begin(), m_hits.end(),
                           []( const ACTION_HIT& a, const ACTION_HIT& b )
                           {
+                              // Disabled actions sink, but a good match that's disabled
+                              // still beats a few scattered letters.
+                              int aRank = a.score - ( a.enabled ? 0 : 300 );
+                              int bRank = b.score - ( b.enabled ? 0 : 300 );
+
+                              if( aRank != bRank )
+                                  return aRank > bRank;
+
                               if( a.enabled != b.enabled )
                                   return a.enabled;
-
-                              if( a.score != b.score )
-                                  return a.score > b.score;
 
                               return a.action->GetFriendlyName() < b.action->GetFriendlyName();
                           } );
@@ -311,8 +325,10 @@ public:
                 return Event_Skip;
 
             m_shiftDown = true;
+            m_shiftUsed = false;
 
             wxLongLong now = wxGetUTCTimeMillis();
+            m_shiftPressed = now;
 
             if( m_armed && now - m_lastRelease < 400 )
             {
@@ -326,15 +342,24 @@ public:
 
             if( keyEvent.GetKeyCode() == WXK_SHIFT && m_shiftDown )
             {
+                wxLongLong now = wxGetUTCTimeMillis();
+
+                // Only a quick tap counts; Shift held as a modifier (Shift+click, Shift+drag,
+                // a long press) doesn't.
                 m_shiftDown = false;
-                m_armed = true;
-                m_lastRelease = wxGetUTCTimeMillis();
+                m_armed = !m_shiftUsed && now - m_shiftPressed < 400;
+                m_lastRelease = now;
             }
         }
         else if( type == wxEVT_LEFT_DOWN || type == wxEVT_RIGHT_DOWN
-                 || type == wxEVT_MIDDLE_DOWN || type == wxEVT_MOUSEWHEEL )
+                 || type == wxEVT_MIDDLE_DOWN || type == wxEVT_MOUSEWHEEL
+                 || type == wxEVT_LEFT_UP || type == wxEVT_RIGHT_UP || type == wxEVT_MIDDLE_UP
+                 || type == wxEVT_LEFT_DCLICK )
         {
             m_armed = false;
+
+            if( m_shiftDown )
+                m_shiftUsed = true;
         }
 
         return Event_Skip;
@@ -363,6 +388,8 @@ private:
 
     bool       m_armed = false;
     bool       m_shiftDown = false;
+    bool       m_shiftUsed = false;      ///< Shift acted as a modifier while held
+    wxLongLong m_shiftPressed = 0;
     wxLongLong m_lastRelease = 0;
 };
 
@@ -403,7 +430,9 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
         m_tab( 0 ),
         m_debounce( this ),
         m_chosen( -1 ),
-        m_closing( false )
+        m_closing( false ),
+        m_outsideClickTimer( this ),
+        m_mouseWasDown( true )
 {
     m_handlers.push_back( std::make_shared<ACTION_SEARCH_HANDLER>( aFrame ) );
 
@@ -451,7 +480,7 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
 
     m_query = new wxTextCtrl( this, wxID_ANY, g_lastQuery, wxDefaultPosition, wxDefaultSize,
                               wxTE_PROCESS_ENTER );
-    m_query->SetHint( _( "Type to search symbols, nets, labels, actions..." ) );
+    m_query->SetHint( _( "Type to search the design or the actions..." ) );
     mainSizer->Add( m_query, 0, wxEXPAND | wxLEFT | wxRIGHT, 6 );
 
     m_list = new wxListCtrl( this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
@@ -479,6 +508,9 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
     Bind( wxEVT_CHAR_HOOK, &SEARCH_EVERYWHERE_DIALOG::onCharHook, this );
     Bind( wxEVT_TIMER, &SEARCH_EVERYWHERE_DIALOG::onTimer, this, m_debounce.GetId() );
     Bind( wxEVT_ACTIVATE, &SEARCH_EVERYWHERE_DIALOG::onActivate, this );
+    Bind( wxEVT_TIMER, &SEARCH_EVERYWHERE_DIALOG::onOutsideClickTimer, this,
+          m_outsideClickTimer.GetId() );
+    m_outsideClickTimer.Start( 50 );
     m_query->Bind( wxEVT_TEXT, &SEARCH_EVERYWHERE_DIALOG::onText, this );
     m_list->Bind( wxEVT_LIST_ITEM_ACTIVATED, &SEARCH_EVERYWHERE_DIALOG::onItemActivated, this );
 
@@ -492,6 +524,7 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
 SEARCH_EVERYWHERE_DIALOG::~SEARCH_EVERYWHERE_DIALOG()
 {
     m_debounce.Stop();
+    m_outsideClickTimer.Stop();
     g_lastQuery = m_query->GetValue();
 }
 
@@ -717,6 +750,24 @@ void SEARCH_EVERYWHERE_DIALOG::onActivate( wxActivateEvent& aEvent )
                         EndModal( wxID_CANCEL );
                 } );
     }
+}
+
+
+void SEARCH_EVERYWHERE_DIALOG::onOutsideClickTimer( wxTimerEvent& aEvent )
+{
+    wxMouseState state = wxGetMouseState();
+    bool         down = state.LeftIsDown() || state.RightIsDown() || state.MiddleIsDown();
+
+    // Only a fresh press counts (not a button still held from before the popup opened).
+    if( down && !m_mouseWasDown && !m_closing && IsModal()
+            && !GetScreenRect().Contains( state.GetPosition() ) )
+    {
+        m_closing = true;
+        m_outsideClickTimer.Stop();
+        EndModal( wxID_CANCEL );
+    }
+
+    m_mouseWasDown = down;
 }
 
 
