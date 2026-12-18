@@ -34,6 +34,9 @@ DIALOG_CREATE_BUS_ALIAS::DIALOG_CREATE_BUS_ALIAS( SCH_EDIT_FRAME* aParent, const
     for( const wxString& member : aMemberNets )
         m_membersList->Append( member );
 
+    OptOut( m_nameCtrl );       // a new alias needs a new name
+    OptOut( m_membersList );
+
     SetupStandardButtons();
     finishDialogSettings();
 

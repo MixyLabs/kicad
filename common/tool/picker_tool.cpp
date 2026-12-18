@@ -101,7 +101,7 @@ int PICKER_TOOL::Main( const TOOL_EVENT& aEvent )
     {
         setCursor();
         VECTOR2D cursorPos = controls->GetCursorPosition( m_snap && m_frame->IsGridVisible() );
-        m_modifiers = aEvent.Modifier();
+        m_modifiers = evt->Modifier();     // modifiers held for *this* event (click, motion)
 
         if( evt->IsCancelInteractive() || evt->IsActivate() )
         {

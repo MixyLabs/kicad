@@ -70,7 +70,11 @@ class BUS_SIGNATURE_CHANGER
 public:
     BUS_SIGNATURE_CHANGER( SCH_EDIT_FRAME* aFrame );
 
-    bool Collect( SCH_CONNECTION* aBusConnection, wxString* aError );
+    /**
+     * @param aLocalName the bus text as written on the sheet the user works on; picks the bus
+     *                   definition when the bus is known under several names.
+     */
+    bool Collect( SCH_CONNECTION* aBusConnection, const wxString& aLocalName, wxString* aError );
 
     const wxString&              GetPrefix() const { return m_prefix; }    // unescaped
     const std::vector<wxString>& GetMembers() const { return m_members; }  // unescaped

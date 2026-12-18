@@ -61,6 +61,7 @@ DIALOG_RENAME_NET::DIALOG_RENAME_NET( SCH_EDIT_FRAME* aParent, NET_RENAMER& aRen
 
     grid->Add( new wxStaticText( this, wxID_ANY, _( "New name:" ) ), 0, wxALIGN_CENTER_VERTICAL );
     m_newName = new wxTextCtrl( this, wxID_ANY, UnescapeString( aRenamer.GetShortName() ) );
+    OptOut( m_newName );    // always start from the net's current name
     grid->Add( m_newName, 1, wxEXPAND );
 
     mainSizer->Add( grid, 0, wxEXPAND | wxALL, 10 );
@@ -206,6 +207,23 @@ void DIALOG_RENAME_NET::updatePreview()
         merging = true;
     }
 
+    if( !invalid && !m_renamer.GetAliases().empty() )
+    {
+        wxString aliases;
+
+        for( const wxString& alias : m_renamer.GetAliases() )
+            aliases += ( aliases.IsEmpty() ? wxS( "{" ) : wxS( ", {" ) ) + alias + wxS( "}" );
+
+        if( !message.IsEmpty() )
+            message += wxS( "\n" );
+
+        message += wxString::Format( _( "The net is a member of bus alias %s.  Alias definitions "
+                                        "are not renamed: the renamed net will leave the bus "
+                                        "unless you also edit the alias in Schematic Setup." ),
+                                     aliases );
+        merging = true;     // a warning, not an error
+    }
+
     for( size_t ii = 0; ii < occs.size(); ++ii )
     {
         wxString newText = occs[ii].renamable ? occs[ii].NewText( name ) : wxString();
@@ -221,6 +239,7 @@ void DIALOG_RENAME_NET::updatePreview()
     }
 
     m_warning->SetLabel( message );
+    m_warning->Wrap( FromDIP( 740 ) );
     m_warning->SetForegroundColour( merging ? wxColour( 200, 120, 0 ) : *wxRED );
 
     if( wxWindow* ok = FindWindow( wxID_OK ) )

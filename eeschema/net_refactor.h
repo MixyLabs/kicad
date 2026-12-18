@@ -81,9 +81,13 @@ public:
 
     /**
      * @param aNetName full connection name, e.g. "/power/VBUS"
+     * @param aPreferredName name as written on the label the user picked (escaped).  A net
+     *                       can carry several names across the hierarchy (a hierarchical
+     *                       label and the differently named net it connects to); this one
+     *                       decides which labels are ticked.  Empty: the net's own name.
      * @return false if the net has no subgraphs
      */
-    bool Collect( const wxString& aNetName );
+    bool Collect( const wxString& aNetName, const wxString& aPreferredName = wxEmptyString );
 
     const wxString& GetNetName() const { return m_netName; }
 
@@ -94,6 +98,9 @@ public:
 
     /// True if another net already uses \a aNewShortName on one of this net's sheets.
     bool WouldMerge( const wxString& aNewShortName ) const;
+
+    /// Bus aliases listing the net as a member (alias definitions are not renamed).
+    const std::vector<wxString>& GetAliases() const { return m_aliases; }
 
     /**
      * Rename the occurrences flagged in \a aEnabled to \a aNewShortName (unescaped).
@@ -106,12 +113,14 @@ private:
     void addBusLabels( const SCH_SHEET_PATH& aSheet );
     void linkHierarchy();
     bool contains( const SCH_ITEM* aItem ) const;
+    bool containsBusMember( const SCH_ITEM* aItem ) const;
 
     SCH_EDIT_FRAME*                  m_frame;
     wxString                         m_netName;
     wxString                         m_shortName;
     std::vector<NET_NAME_OCCURRENCE> m_occurrences;
     std::vector<SCH_SHEET_PATH>      m_sheets;
+    std::vector<wxString>            m_aliases;
 };
 
 #endif // NET_REFACTOR_H

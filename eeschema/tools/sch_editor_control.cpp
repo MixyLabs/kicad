@@ -1106,6 +1106,11 @@ static bool highlightNet( TOOL_MANAGER* aToolMgr, const VECTOR2D& aPosition, boo
 
     wxString connName = ( conn ) ? conn->Name() : wxString( wxS( "" ) );
 
+    // Adding/removing a net to the highlighted set over empty canvas does nothing (it must
+    // not clear the whole set).
+    if( !conn && aAdditive && aPosition != CLEAR )
+        return retVal;
+
     if( !conn )
     {
         editFrame->SetStatusText( wxT( "" ) );
@@ -1345,7 +1350,7 @@ int SCH_EDITOR_CONTROL::AssignNetclass( const TOOL_EVENT& aEvent )
 }
 
 
-SCH_CONNECTION* SCH_EDITOR_CONTROL::connectionForRefactor()
+SCH_CONNECTION* SCH_EDITOR_CONTROL::connectionForRefactor( SCH_ITEM** aItem )
 {
     SCH_SELECTION_TOOL* selTool = m_toolMgr->GetTool<SCH_SELECTION_TOOL>();
     SCH_SELECTION&      selection = selTool->GetSelection();
@@ -1374,13 +1379,54 @@ SCH_CONNECTION* SCH_EDITOR_CONTROL::connectionForRefactor()
             conn = item->Connection();
     }
 
+    if( aItem )
+        *aItem = item;
+
     return conn;
+}
+
+
+wxString SCH_EDITOR_CONTROL::localNameForRefactor( SCH_ITEM* aItem )
+{
+    if( !aItem )
+        return wxEmptyString;
+
+    // A picked label: its own text
+    if( SCH_LABEL_BASE* label = dynamic_cast<SCH_LABEL_BASE*>( aItem ) )
+    {
+        if( label->GetText() == label->GetShownText( &m_frame->GetCurrentSheet(), false ) )
+            return label->GetText();
+
+        return wxEmptyString;
+    }
+
+    // Otherwise the name the net has on this sheet (its local driver)
+    if( CONNECTION_GRAPH* graph = m_frame->Schematic().ConnectionGraph() )
+    {
+        if( CONNECTION_SUBGRAPH* sg = graph->GetSubgraphForItem( aItem ) )
+        {
+            const SCH_ITEM* driver = sg->GetDriver();
+
+            if( const SCH_CONNECTION* conn = sg->GetDriverConnection() )
+            {
+                if( driver && ( driver->Type() == SCH_LABEL_T || driver->Type() == SCH_GLOBAL_LABEL_T
+                                || driver->Type() == SCH_HIER_LABEL_T
+                                || driver->Type() == SCH_SHEET_PIN_T ) )
+                {
+                    return conn->LocalName();
+                }
+            }
+        }
+    }
+
+    return wxEmptyString;
 }
 
 
 int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
 {
-    SCH_CONNECTION* conn = connectionForRefactor();
+    SCH_ITEM*       item = nullptr;
+    SCH_CONNECTION* conn = connectionForRefactor( &item );
 
     if( !conn || conn->Name().IsEmpty() )
     {
@@ -1397,7 +1443,11 @@ int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
     wxString   oldNetName = conn->Name();
     NET_RENAMER renamer( m_frame );
 
-    if( !renamer.Collect( oldNetName ) )
+    // A label picked by the user names the net as the user sees it, even where the net is
+    // known under another name elsewhere in the hierarchy.
+    wxString preferredName = localNameForRefactor( item );
+
+    if( !renamer.Collect( oldNetName, preferredName ) )
     {
         m_frame->ShowInfoBarError( _( "Net not found in the connection graph." ), true );
         return 0;
@@ -1421,17 +1471,46 @@ int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
     if( dlg.ShowModal() != wxID_OK )
         return 0;
 
-    wxString newShort = EscapeString( dlg.GetNewName(), CTX_NETNAME );
-    int      changed = renamer.Apply( dlg.GetNewName(), dlg.GetEnabled() );
+    int changed = renamer.Apply( dlg.GetNewName(), dlg.GetEnabled() );
 
-    if( changed && m_frame->GetHighlightedConnection() == oldNetName
-            && oldNetName.EndsWith( renamer.GetShortName() ) )
+    // Keep the renamed net highlighted (and any other highlighted nets with it).
+    if( changed && item )
     {
-        wxString newNetName = oldNetName.Left( oldNetName.length() - renamer.GetShortName().length() )
-                              + newShort;
+        if( item->IsConnectivityDirty() )
+            m_frame->RecalculateConnections( nullptr, NO_CLEANUP );
 
-        m_frame->SetHighlightedConnection( newNetName );
-        m_toolMgr->RunAction( SCH_ACTIONS::updateNetHighlighting );
+        SCH_CONNECTION* newConn = item->Connection();
+        wxString        newNetName = newConn ? newConn->Name() : wxString();
+        bool            isPrimary = m_frame->GetHighlightedConnection() == oldNetName;
+        bool            isExtra = m_frame->GetAdditionalHighlightedConnections().count( oldNetName );
+
+        if( !newNetName.IsEmpty() && newNetName != oldNetName && ( isPrimary || isExtra ) )
+        {
+            if( isPrimary )
+            {
+                std::set<wxString> extras = m_frame->GetAdditionalHighlightedConnections();
+
+                m_frame->SetHighlightedConnection( newNetName );
+
+                for( const wxString& extra : extras )
+                {
+                    if( extra != newNetName )
+                        m_frame->ToggleAdditionalHighlightedConnection( extra );
+                }
+            }
+            else
+            {
+                m_frame->ToggleAdditionalHighlightedConnection( oldNetName );
+
+                if( !m_frame->GetAdditionalHighlightedConnections().count( newNetName )
+                        && m_frame->GetHighlightedConnection() != newNetName )
+                {
+                    m_frame->ToggleAdditionalHighlightedConnection( newNetName );
+                }
+            }
+
+            m_toolMgr->RunAction( SCH_ACTIONS::updateNetHighlighting );
+        }
     }
 
     m_frame->SetStatusText( wxString::Format( _( "Renamed net on %d item(s)." ), changed ) );
@@ -1441,7 +1520,8 @@ int SCH_EDITOR_CONTROL::RenameNet( const TOOL_EVENT& aEvent )
 
 int SCH_EDITOR_CONTROL::ChangeBusSignature( const TOOL_EVENT& aEvent )
 {
-    SCH_CONNECTION* conn = connectionForRefactor();
+    SCH_ITEM*       item = nullptr;
+    SCH_CONNECTION* conn = connectionForRefactor( &item );
 
     if( !conn || !conn->IsBus() )
     {
@@ -1453,7 +1533,7 @@ int SCH_EDITOR_CONTROL::ChangeBusSignature( const TOOL_EVENT& aEvent )
     BUS_SIGNATURE_CHANGER changer( m_frame );
     wxString              error;
 
-    if( !changer.Collect( conn, &error ) )
+    if( !changer.Collect( conn, localNameForRefactor( item ), &error ) )
     {
         m_frame->ShowInfoBarError( error, true );
         return 0;
@@ -1802,10 +1882,11 @@ int SCH_EDITOR_CONTROL::HighlightNetCursor( const TOOL_EVENT& aEvent )
     picker->ClearHandlers();
 
     picker->SetClickHandler(
-            [this]( const VECTOR2D& aPos )
+            [this, picker]( const VECTOR2D& aPos )
             {
                 // Ctrl+click adds/removes nets for multi-net highlighting
-                return highlightNet( m_toolMgr, aPos, wxGetKeyState( WXK_CONTROL ) );
+                bool additive = ( picker->CurrentModifiers() & MD_CTRL ) || wxGetKeyState( WXK_CONTROL );
+                return highlightNet( m_toolMgr, aPos, additive );
             } );
 
     m_toolMgr->RunAction( ACTIONS::pickerTool, &aEvent );

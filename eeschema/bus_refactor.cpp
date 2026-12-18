@@ -26,6 +26,8 @@
 #include <sch_commit.h>
 #include <sch_connection.h>
 #include <sch_edit_frame.h>
+#include <schematic.h>
+#include <bus_alias.h>
 #include <sch_label.h>
 #include <sch_sheet_pin.h>
 #include <string_utils.h>
@@ -107,13 +109,14 @@ wxString BUS_SIGNATURE_CHANGER::NewBusText( const wxString& aPrefix,
 }
 
 
-bool BUS_SIGNATURE_CHANGER::Collect( SCH_CONNECTION* aBusConnection, wxString* aError )
+bool BUS_SIGNATURE_CHANGER::Collect( SCH_CONNECTION* aBusConnection, const wxString& aLocalName,
+                                     wxString* aError )
 {
     m_busLabels = std::make_unique<NET_RENAMER>( m_frame );
     m_busText.Clear();
     m_isVector = false;
 
-    if( !m_busLabels->Collect( aBusConnection->Name() ) )
+    if( !m_busLabels->Collect( aBusConnection->Name(), aLocalName ) )
     {
         *aError = _( "Bus not found in the connection graph." );
         return false;
@@ -123,23 +126,57 @@ bool BUS_SIGNATURE_CHANGER::Collect( SCH_CONNECTION* aBusConnection, wxString* a
     wxString              prefix;
     std::vector<wxString> members;
 
+    // Bus aliases ({SD_CTRL}) are defined in Schematic Setup, not on labels
     for( const NET_NAME_OCCURRENCE& occ : m_busLabels->Occurrences() )
     {
-        if( occ.kind != NET_NAME_OCCURRENCE::BUS_MEMBER && parseGroup( occ.oldText, &prefix, &members ) )
+        if( occ.kind == NET_NAME_OCCURRENCE::BUS_MEMBER || occ.kind == NET_NAME_OCCURRENCE::POWER_SYMBOL )
+            continue;
+
+        wxString              aliasPrefix;
+        std::vector<wxString> aliasMembers;
+        bool                  usesAlias = false;
+
+        if( parseGroup( occ.oldText, &aliasPrefix, &aliasMembers ) )
         {
-            m_busText = occ.oldText;
-            break;
+            for( const wxString& member : aliasMembers )
+                usesAlias |= m_frame->Schematic().GetBusAlias( UnescapeString( member ) ) != nullptr;
+        }
+
+        if( usesAlias )
+        {
+            *aError = wxString::Format( _( "%s uses a bus alias; edit alias members in "
+                                           "Schematic Setup > Bus Alias Definitions." ),
+                                        UnescapeString( occ.oldText ) );
+            return false;
         }
     }
 
-    // Otherwise a plain vector bus, edited as a group with a single vector member
-    if( m_busText.IsEmpty() )
+    // Prefer the spelling on the user's sheet, then any other; a group over a plain vector
+    // bus (which is edited as a group with a single vector member).
+    const wxString& localName = m_busLabels->GetShortName();
+
+    for( int pass = 0; pass < 4 && m_busText.IsEmpty(); ++pass )
     {
+        bool localOnly = pass == 0 || pass == 1;
+        bool wantGroup = pass == 0 || pass == 2;
+
         for( const NET_NAME_OCCURRENCE& occ : m_busLabels->Occurrences() )
         {
-            if( occ.kind != NET_NAME_OCCURRENCE::BUS_MEMBER
-                    && occ.kind != NET_NAME_OCCURRENCE::POWER_SYMBOL
-                    && isVector( occ.oldText ) )
+            if( occ.kind == NET_NAME_OCCURRENCE::BUS_MEMBER
+                    || occ.kind == NET_NAME_OCCURRENCE::POWER_SYMBOL )
+            {
+                continue;
+            }
+
+            if( localOnly && occ.oldText != localName )
+                continue;
+
+            if( wantGroup && parseGroup( occ.oldText, &prefix, &members ) )
+            {
+                m_busText = occ.oldText;
+                break;
+            }
+            else if( !wantGroup && isVector( occ.oldText ) )
             {
                 m_busText = occ.oldText;
                 m_isVector = true;

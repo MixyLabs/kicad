@@ -108,7 +108,11 @@ public:
     int ChangeBusSignature( const TOOL_EVENT& aEvent );
 
     /// Connection of the selected item, or of the item under the cursor if nothing is selected.
-    SCH_CONNECTION* connectionForRefactor();
+    SCH_CONNECTION* connectionForRefactor( SCH_ITEM** aItem = nullptr );
+
+    /// The name (escaped) under which \a aItem's net or bus is written on the current sheet,
+    /// or empty if no label there names it.
+    wxString localNameForRefactor( SCH_ITEM* aItem );
     int FindNetInInspector( const TOOL_EVENT& aEvent );
 
     int Undo( const TOOL_EVENT& aEvent );

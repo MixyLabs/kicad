@@ -68,6 +68,7 @@ DIALOG_BUS_SIGNATURE::DIALOG_BUS_SIGNATURE( SCH_EDIT_FRAME* aParent,
     grid->Add( new wxStaticText( this, wxID_ANY, _( "Prefix:" ) ), 0, wxALIGN_CENTER_VERTICAL );
     m_prefix = new wxTextCtrl( this, wxID_ANY, aChanger.GetPrefix() );
     m_prefix->SetHint( _( "none" ) );
+    OptOut( m_prefix );         // always start from the bus's own prefix
     grid->Add( m_prefix, 1, wxEXPAND );
     mainSizer->Add( grid, 0, wxEXPAND | wxALL, 10 );
 
@@ -76,6 +77,7 @@ DIALOG_BUS_SIGNATURE::DIALOG_BUS_SIGNATURE( SCH_EDIT_FRAME* aParent,
 
     wxBoxSizer* memberSizer = new wxBoxSizer( wxHORIZONTAL );
     m_memberList = new wxListBox( this, wxID_ANY, wxDefaultPosition, FromDIP( wxSize( 260, 160 ) ) );
+    OptOut( m_memberList );
     memberSizer->Add( m_memberList, 1, wxEXPAND | wxRIGHT, 5 );
 
     wxBoxSizer* buttons = new wxBoxSizer( wxVERTICAL );

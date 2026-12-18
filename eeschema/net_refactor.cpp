@@ -22,6 +22,7 @@
 #include <map>
 #include <set>
 
+#include <bus_alias.h>
 #include <connection_graph.h>
 #include <project/net_settings.h>
 #include <sch_commit.h>
@@ -116,12 +117,25 @@ bool NET_RENAMER::contains( const SCH_ITEM* aItem ) const
 }
 
 
-bool NET_RENAMER::Collect( const wxString& aNetName )
+bool NET_RENAMER::containsBusMember( const SCH_ITEM* aItem ) const
+{
+    for( const NET_NAME_OCCURRENCE& occ : m_occurrences )
+    {
+        if( occ.item == aItem && occ.kind == NET_NAME_OCCURRENCE::BUS_MEMBER )
+            return true;
+    }
+
+    return false;
+}
+
+
+bool NET_RENAMER::Collect( const wxString& aNetName, const wxString& aPreferredName )
 {
     m_occurrences.clear();
     m_sheets.clear();
+    m_aliases.clear();
     m_netName = aNetName;
-    m_shortName.clear();
+    m_shortName = aPreferredName;
 
     CONNECTION_GRAPH* graph = m_frame->Schematic().ConnectionGraph();
 
@@ -133,19 +147,54 @@ bool NET_RENAMER::Collect( const wxString& aNetName )
     if( subgraphs.empty() )
         return false;
 
-    for( const CONNECTION_SUBGRAPH* sg : subgraphs )
+    // The net is named after its strongest driver, which is the last path component of the
+    // net name (subgraphs on other sheets may know it under another name).
+    if( m_shortName.IsEmpty() )
     {
-        if( const SCH_CONNECTION* conn = sg->GetDriverConnection() )
-        {
-            m_shortName = conn->LocalName();
+        wxString last = aNetName.AfterLast( '/' );
 
-            if( !m_shortName.IsEmpty() )
+        for( const CONNECTION_SUBGRAPH* sg : subgraphs )
+        {
+            const SCH_CONNECTION* conn = sg->GetDriverConnection();
+
+            if( conn && conn->LocalName() == last )
+            {
+                m_shortName = last;
                 break;
+            }
+        }
+    }
+
+    if( m_shortName.IsEmpty() )
+    {
+        for( const CONNECTION_SUBGRAPH* sg : subgraphs )
+        {
+            if( const SCH_CONNECTION* conn = sg->GetDriverConnection() )
+            {
+                m_shortName = conn->LocalName();
+
+                if( !m_shortName.IsEmpty() )
+                    break;
+            }
         }
     }
 
     if( m_shortName.IsEmpty() )
         m_shortName = aNetName.AfterLast( '/' );
+
+    wxString unescapedName = UnescapeString( m_shortName );
+
+    for( const std::shared_ptr<BUS_ALIAS>& alias : m_frame->Schematic().GetAllBusAliases() )
+    {
+        for( const wxString& member : alias->Members() )
+        {
+            if( member == unescapedName || member == m_shortName )
+            {
+                m_aliases.push_back( alias->GetName() );
+                break;
+            }
+        }
+    }
 
     std::set<const SCH_SYMBOL*> powerSymbols;
 
@@ -202,6 +251,18 @@ bool NET_RENAMER::Collect( const wxString& aNetName )
 
     linkHierarchy();
 
+    if( !aPreferredName.IsEmpty() )
+    {
+        bool found = false;
+
+        for( const NET_NAME_OCCURRENCE& occ : m_occurrences )
+            found |= occ.matchesName && occ.renamable;
+
+        // The picked name isn't written on any renamable label; fall back to the net's own.
+        if( !found )
+            return Collect( aNetName );
+    }
+
     return true;
 }
 
@@ -239,6 +300,9 @@ void NET_RENAMER::addLabel( SCH_ITEM* aItem, const SCH_SHEET_PATH& aSheet )
         occ.note = _( "Text uses variables; edit it by hand" );
     else if( !occ.matchesName )
         occ.note = _( "Connected under another name" );
+    else if( aItem->Type() == SCH_SHEET_PIN_T && aItem->GetParent() )
+        occ.note = wxString::Format( _( "Pin on sheet '%s'" ),
+                                     static_cast<SCH_SHEET*>( aItem->GetParent() )->GetShownName( false ) );
 
     m_occurrences.push_back( occ );
 }
@@ -384,13 +448,75 @@ void NET_RENAMER::linkHierarchy()
                 return it->second;
             };
 
+    // A bus label member found on one sheet; its hierarchical counterpart (sheet pin <->
+    // hierarchical label) carries the same bus text and must change with it.
+    auto addLinkedBusMember =
+            [&]( size_t aSource, SCH_ITEM* aItem, SCH_SCREEN* aScreen, const wxString& aNote )
+            {
+                NET_NAME_OCCURRENCE occ = m_occurrences[aSource];
+                occ.item = aItem;
+                occ.screen = aScreen;
+                occ.sheet = pathForScreen( aScreen );
+                occ.note = aNote;
+                m_occurrences.push_back( occ );
+            };
+
     // m_occurrences grows while we walk it; that closes the hierarchy transitively.
     for( size_t ii = 0; ii < m_occurrences.size(); ++ii )
     {
         NET_NAME_OCCURRENCE::KIND kind = m_occurrences[ii].kind;
         wxString                  text = m_occurrences[ii].oldText;
 
-        if( kind == NET_NAME_OCCURRENCE::HIER_LABEL )
+        if( kind == NET_NAME_OCCURRENCE::BUS_MEMBER )
+        {
+            SCH_ITEM* item = m_occurrences[ii].item;
+
+            if( item->Type() == SCH_HIER_LABEL_T )
+            {
+                SCH_SCREEN* childScreen = m_occurrences[ii].screen;
+                m_occurrences[ii].linkGroup = groupFor( childScreen, text );
+
+                for( const auto& [sheet, parentScreen] : sheetSymbols )
+                {
+                    if( sheet->GetScreen() != childScreen )
+                        continue;
+
+                    for( SCH_SHEET_PIN* pin : sheet->GetPins() )
+                    {
+                        if( pin->GetText() != text || containsBusMember( pin ) )
+                            continue;
+
+                        addLinkedBusMember( ii, pin, parentScreen,
+                                            wxString::Format( _( "Pin on sheet '%s'" ),
+                                                              sheet->GetShownName( false ) ) );
+                        m_occurrences.back().linkGroup = m_occurrences[ii].linkGroup;
+                    }
+                }
+            }
+            else if( item->Type() == SCH_SHEET_PIN_T )
+            {
+                SCH_SHEET*  sheet = static_cast<SCH_SHEET*>( item->GetParent() );
+                SCH_SCREEN* childScreen = sheet ? sheet->GetScreen() : nullptr;
+
+                if( !childScreen )
+                    continue;
+
+                m_occurrences[ii].linkGroup = groupFor( childScreen, text );
+
+                for( SCH_ITEM* child : childScreen->Items().OfType( SCH_HIER_LABEL_T ) )
+                {
+                    if( static_cast<SCH_HIERLABEL*>( child )->GetText() != text
+                            || containsBusMember( child ) )
+                    {
+                        continue;
+                    }
+
+                    addLinkedBusMember( ii, child, childScreen, _( "Inside the sheet" ) );
+                    m_occurrences.back().linkGroup = m_occurrences[ii].linkGroup;
+                }
+            }
+        }
+        else if( kind == NET_NAME_OCCURRENCE::HIER_LABEL )
         {
             SCH_SCREEN* childScreen = m_occurrences[ii].screen;
             m_occurrences[ii].linkGroup = groupFor( childScreen, text );
