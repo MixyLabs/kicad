@@ -384,12 +384,12 @@ int COMMON_CONTROL::SearchEverywhere( const TOOL_EVENT& aEvent )
     if( wxWindow::FindWindowByName( wxS( "SearchEverywhereDialog" ), frame ) )
         return 0;
 
-    SEARCH_EVERYWHERE_DIALOG dlg( frame, frame->GetSearchEverywhereHandlers(),
-                                  aEvent.IsAction( &ACTIONS::findAction ) );
-    dlg.SetName( wxS( "SearchEverywhereDialog" ) );
-
-    if( dlg.ShowModal() == wxID_OK )
-        dlg.Execute();
+    // Modeless: a click on the editor must be able to deactivate (and so dismiss) it.
+    SEARCH_EVERYWHERE_DIALOG* dlg = new SEARCH_EVERYWHERE_DIALOG( frame,
+                                                                  frame->GetSearchEverywhereHandlers(),
+                                                                  aEvent.IsAction( &ACTIONS::findAction ) );
+    dlg->SetName( wxS( "SearchEverywhereDialog" ) );
+    dlg->Popup();
 
     return 0;
 }

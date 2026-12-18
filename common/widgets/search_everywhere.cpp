@@ -45,9 +45,6 @@
 #include <wx/toplevel.h>
 #include <wx/wupdlock.h>
 
-#ifdef __WXMSW__
-#include <wx/msw/wrapwin.h>     // GetAsyncKeyState()
-#endif
 
 
 namespace
@@ -434,9 +431,7 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
         m_tab( 0 ),
         m_debounce( this ),
         m_chosen( -1 ),
-        m_closing( false ),
-        m_outsideClickTimer( this ),
-        m_mouseWasDown( true )
+        m_closing( false )
 {
     m_handlers.push_back( std::make_shared<ACTION_SEARCH_HANDLER>( aFrame ) );
 
@@ -512,9 +507,6 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
     Bind( wxEVT_CHAR_HOOK, &SEARCH_EVERYWHERE_DIALOG::onCharHook, this );
     Bind( wxEVT_TIMER, &SEARCH_EVERYWHERE_DIALOG::onTimer, this, m_debounce.GetId() );
     Bind( wxEVT_ACTIVATE, &SEARCH_EVERYWHERE_DIALOG::onActivate, this );
-    Bind( wxEVT_TIMER, &SEARCH_EVERYWHERE_DIALOG::onOutsideClickTimer, this,
-          m_outsideClickTimer.GetId() );
-    m_outsideClickTimer.Start( 50 );
     m_query->Bind( wxEVT_TEXT, &SEARCH_EVERYWHERE_DIALOG::onText, this );
     m_list->Bind( wxEVT_LIST_ITEM_ACTIVATED, &SEARCH_EVERYWHERE_DIALOG::onItemActivated, this );
 
@@ -528,7 +520,6 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
 SEARCH_EVERYWHERE_DIALOG::~SEARCH_EVERYWHERE_DIALOG()
 {
     m_debounce.Stop();
-    m_outsideClickTimer.Stop();
     g_lastQuery = m_query->GetValue();
 }
 
@@ -702,8 +693,7 @@ void SEARCH_EVERYWHERE_DIALOG::onCharHook( wxKeyEvent& aEvent )
     switch( aEvent.GetKeyCode() )
     {
     case WXK_ESCAPE:
-        m_closing = true;
-        EndModal( wxID_CANCEL );
+        finish( false );
         return;
 
     case WXK_TAB:
@@ -743,50 +733,44 @@ void SEARCH_EVERYWHERE_DIALOG::onActivate( wxActivateEvent& aEvent )
 {
     aEvent.Skip();
 
-    // Behave like a popup: clicking elsewhere dismisses it.
-    if( !aEvent.GetActive() && !m_closing && IsModal() )
-    {
-        m_closing = true;
-        CallAfter(
-                [this]()
-                {
-                    if( IsModal() )
-                        EndModal( wxID_CANCEL );
-                } );
-    }
+    // Behave like a popup: clicking elsewhere (the editor, another window) dismisses it.
+    // The popup is modeless so that such clicks do deactivate it on every platform.
+    if( aEvent.GetActive() )
+        m_wasActive = true;
+    else if( m_wasActive )      // not a spurious deactivation while being shown
+        finish( false );
 }
 
 
-void SEARCH_EVERYWHERE_DIALOG::onOutsideClickTimer( wxTimerEvent& aEvent )
+void SEARCH_EVERYWHERE_DIALOG::Popup()
 {
-    wxMouseState state = wxGetMouseState();
-    bool         down = state.LeftIsDown() || state.RightIsDown() || state.MiddleIsDown();
-    bool         fresh = down && !m_mouseWasDown;
+    Show();
+    Raise();
+    m_query->SetFocus();
+    m_query->SelectAll();
+}
 
-#ifdef __WXMSW__
-    // A click shorter than the polling interval is over before we look.  The low bit of
-    // GetAsyncKeyState() reports a press since the previous call, so quick (and synthesized)
-    // clicks are caught too.
-    bool pressedSinceLastPoll = ( ::GetAsyncKeyState( VK_LBUTTON ) & 1 )
-                                | ( ::GetAsyncKeyState( VK_RBUTTON ) & 1 )
-                                | ( ::GetAsyncKeyState( VK_MBUTTON ) & 1 );
 
-    if( m_primed && pressedSinceLastPoll )
-        fresh = true;
+void SEARCH_EVERYWHERE_DIALOG::finish( bool aAccept )
+{
+    if( m_closing )
+        return;
 
-    m_primed = true;     // the first poll only clears presses from before the popup opened
-#endif
+    m_closing = true;
+    m_debounce.Stop();
+    Hide();
 
-    // Only a fresh press counts (not a button still held from before the popup opened).
-    if( fresh && !m_closing && IsModal()
-            && !GetScreenRect().Contains( state.GetPosition() ) )
-    {
-        m_closing = true;
-        m_outsideClickTimer.Stop();
-        EndModal( wxID_CANCEL );
-    }
+    // Act and destroy once the current event (key, click, deactivation) has been handled.
+    SEARCH_EVERYWHERE_DIALOG* self = this;
 
-    m_mouseWasDown = down;
+    m_frame->CallAfter(
+            [self, aAccept]()
+            {
+                if( aAccept )
+                    self->Execute();
+
+                self->Destroy();
+            } );
 }
 
 
@@ -810,8 +794,7 @@ void SEARCH_EVERYWHERE_DIALOG::accept()
     }
 
     m_chosen = (int) current;
-    m_closing = true;
-    EndModal( wxID_OK );
+    finish( true );
 }
 
 

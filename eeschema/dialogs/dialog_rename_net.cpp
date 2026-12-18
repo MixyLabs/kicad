@@ -218,9 +218,12 @@ void DIALOG_RENAME_NET::updatePreview()
         if( !message.IsEmpty() )
             message += wxS( "\n" );
 
-        message += wxString::Format( _( "The net is a member of bus alias %s.  Alias definitions "
-                                        "are not renamed: the renamed net will leave the bus "
-                                        "unless you also edit the alias in Schematic Setup." ),
+        // Explicit line breaks: wrapping a label that grows after the dialog has been sized
+        // isn't reliable on every platform.
+        message += wxString::Format( _( "The net is a member of bus alias %s.\n"
+                                        "Alias definitions are not renamed: the renamed net will "
+                                        "leave the bus\nunless you also edit the alias in "
+                                        "Schematic Setup." ),
                                      aliases );
         merging = true;     // a warning, not an error
     }

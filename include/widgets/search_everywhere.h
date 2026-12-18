@@ -40,7 +40,8 @@ class wxToggleButton;
  *
  * The frame's search handlers (the same ones that back the Search panel) provide the
  * object tabs; an extra "Actions" tab lists every command of the editor (the command palette).
- * The chosen hit is acted upon by Execute() after the modal loop returns.
+ * The popup is modeless and dismisses itself when it loses activation (a click elsewhere);
+ * the chosen hit is acted upon by Execute() once it has been hidden.
  */
 class SEARCH_EVERYWHERE_DIALOG : public wxDialog
 {
@@ -50,7 +51,11 @@ public:
                               bool aActionsOnly );
     ~SEARCH_EVERYWHERE_DIALOG() override;
 
-    /// Act on the chosen hit; call after ShowModal() returned wxID_OK.
+    /// Show the popup (modeless).  It destroys itself when dismissed or after acting on the
+    /// chosen hit.
+    void Popup();
+
+    /// Act on the chosen hit.
     void Execute();
 
     /// Install/remove the application-wide double-Shift detector (reference counted).
@@ -77,7 +82,9 @@ private:
     void onText( wxCommandEvent& aEvent );
     void onTimer( wxTimerEvent& aEvent );
     void onActivate( wxActivateEvent& aEvent );
-    void onOutsideClickTimer( wxTimerEvent& aEvent );
+
+    /// Hide, then (after the current event) run the chosen hit if \a aAccept, and destroy.
+    void finish( bool aAccept );
     void onItemActivated( wxListEvent& aEvent );
     void accept();
 
@@ -91,12 +98,7 @@ private:
     std::vector<HIT>                             m_hits;
     int                                          m_chosen;
     bool                                         m_closing;
-
-    /// A modal dialog isn't deactivated by clicks on its (disabled) parent on every platform,
-    /// so mouse presses outside the popup are polled for to dismiss it.
-    wxTimer                                      m_outsideClickTimer;
-    bool                                         m_mouseWasDown;
-    bool                                         m_primed = false;
+    bool                                         m_wasActive = false;
 };
 
 #endif // SEARCH_EVERYWHERE_H
