@@ -442,6 +442,7 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
     const size_t maxMarkers = 1000;
 
     std::map<wxString, RC_TREE_NODE*> groups;
+    std::map<wxString, int>           groupTotals;  // matches per group, listed or not
 
     for( const std::shared_ptr<RC_ITEM>& rcItem : items )
     {
@@ -456,29 +457,17 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
 
         m_matchedCount++;
 
-        wxString      key;
-        RC_TREE_NODE* existingGroup = nullptr;
+        wxString key;
 
         if( m_groupKeyFn )
         {
             key = m_groupKeyFn( rcItem );
-
-            auto it = groups.find( key );
-
-            if( it != groups.end() )
-            {
-                existingGroup = it->second;
-                existingGroup->m_GroupTotal++;     // counted even beyond the list cap
-            }
+            groupTotals[key]++;
         }
 
         if( m_markers.size() >= maxMarkers )
         {
-            // Past the cap: keep counting matches (for group headings and the status line)
-            // without listing them.
-            if( m_groupKeyFn && !existingGroup )
-                groups[key] = nullptr;
-
+            // Past the cap: only counted (for group headings and the status line).
             retireNodeTree( n );
             deleteNodeTree( n );
             continue;
@@ -493,7 +482,6 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
                 // Groups appear in order of their first (sorted) member.
                 group = createNode( nullptr, nullptr, RC_TREE_NODE::GROUP );
                 group->m_GroupLabel = key;
-                group->m_GroupTotal = 1;
                 m_tree.push_back( group );
             }
 
@@ -507,6 +495,9 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
 
         m_markers.push_back( n );
     }
+
+    for( auto& [key, group] : groups )
+        group->m_GroupTotal = groupTotals[key];
 
     // Keep m_markers in display order when grouped.
     if( m_groupKeyFn )

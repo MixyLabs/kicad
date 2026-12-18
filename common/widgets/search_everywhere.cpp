@@ -45,6 +45,10 @@
 #include <wx/toplevel.h>
 #include <wx/wupdlock.h>
 
+#ifdef __WXMSW__
+#include <wx/msw/wrapwin.h>     // GetAsyncKeyState()
+#endif
+
 
 namespace
 {
@@ -757,9 +761,24 @@ void SEARCH_EVERYWHERE_DIALOG::onOutsideClickTimer( wxTimerEvent& aEvent )
 {
     wxMouseState state = wxGetMouseState();
     bool         down = state.LeftIsDown() || state.RightIsDown() || state.MiddleIsDown();
+    bool         fresh = down && !m_mouseWasDown;
+
+#ifdef __WXMSW__
+    // A click shorter than the polling interval is over before we look.  The low bit of
+    // GetAsyncKeyState() reports a press since the previous call, so quick (and synthesized)
+    // clicks are caught too.
+    bool pressedSinceLastPoll = ( ::GetAsyncKeyState( VK_LBUTTON ) & 1 )
+                                | ( ::GetAsyncKeyState( VK_RBUTTON ) & 1 )
+                                | ( ::GetAsyncKeyState( VK_MBUTTON ) & 1 );
+
+    if( m_primed && pressedSinceLastPoll )
+        fresh = true;
+
+    m_primed = true;     // the first poll only clears presses from before the popup opened
+#endif
 
     // Only a fresh press counts (not a button still held from before the popup opened).
-    if( down && !m_mouseWasDown && !m_closing && IsModal()
+    if( fresh && !m_closing && IsModal()
             && !GetScreenRect().Contains( state.GetPosition() ) )
     {
         m_closing = true;

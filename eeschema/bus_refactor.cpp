@@ -227,7 +227,9 @@ bool BUS_SIGNATURE_CHANGER::Collect( SCH_CONNECTION* aBusConnection, const wxStr
                 {
                     renamer = std::make_unique<NET_RENAMER>( m_frame );
 
-                    if( !renamer->Collect( leaf->Name() ) )
+                    // The member's net may be named after another sheet (A0 here, A_BUF0
+                    // there); the labels to follow are the ones spelling this bus's member.
+                    if( !renamer->Collect( leaf->Name(), full, false ) )
                         renamer.reset();
 
                     break;

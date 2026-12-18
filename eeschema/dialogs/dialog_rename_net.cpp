@@ -19,6 +19,7 @@
 
 #include <dialogs/dialog_rename_net.h>
 
+#include <algorithm>
 #include <map>
 #include <numeric>
 
@@ -239,13 +240,22 @@ void DIALOG_RENAME_NET::updatePreview()
     }
 
     m_warning->SetLabel( message );
-    m_warning->Wrap( FromDIP( 740 ) );
+    m_warning->Wrap( std::max( FromDIP( 300 ), GetClientSize().x - FromDIP( 20 ) ) );
     m_warning->SetForegroundColour( merging ? wxColour( 200, 120, 0 ) : *wxRED );
 
     if( wxWindow* ok = FindWindow( wxID_OK ) )
         ok->Enable( anyEnabled && !invalid );
 
     Layout();
+
+    // Grow (never shrink) to fit a wrapped warning
+    wxSize minClient = GetSizer()->GetMinSize();
+
+    if( minClient.y > GetClientSize().y )
+    {
+        SetClientSize( GetClientSize().x, minClient.y );
+        Layout();
+    }
 }
 
 

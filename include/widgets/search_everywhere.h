@@ -96,6 +96,7 @@ private:
     /// so mouse presses outside the popup are polled for to dismiss it.
     wxTimer                                      m_outsideClickTimer;
     bool                                         m_mouseWasDown;
+    bool                                         m_primed = false;
 };
 
 #endif // SEARCH_EVERYWHERE_H

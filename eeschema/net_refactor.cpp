@@ -129,7 +129,8 @@ bool NET_RENAMER::containsBusMember( const SCH_ITEM* aItem ) const
 }
 
 
-bool NET_RENAMER::Collect( const wxString& aNetName, const wxString& aPreferredName )
+bool NET_RENAMER::Collect( const wxString& aNetName, const wxString& aPreferredName,
+                           bool aFallback )
 {
     m_occurrences.clear();
     m_sheets.clear();
@@ -251,7 +252,7 @@ bool NET_RENAMER::Collect( const wxString& aNetName, const wxString& aPreferredN
 
     linkHierarchy();
 
-    if( !aPreferredName.IsEmpty() )
+    if( !aPreferredName.IsEmpty() && aFallback )
     {
         bool found = false;
 
@@ -457,7 +458,10 @@ void NET_RENAMER::linkHierarchy()
                 occ.item = aItem;
                 occ.screen = aScreen;
                 occ.sheet = pathForScreen( aScreen );
-                occ.note = aNote;
+
+                // Keep the reason a member can't be renamed (e.g. vector bus) visible
+                if( occ.renamable )
+                    occ.note = aNote;
                 m_occurrences.push_back( occ );
             };
 

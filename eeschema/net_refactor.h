@@ -85,9 +85,12 @@ public:
      *                       can carry several names across the hierarchy (a hierarchical
      *                       label and the differently named net it connects to); this one
      *                       decides which labels are ticked.  Empty: the net's own name.
+     * @param aFallback      if no renamable label carries \a aPreferredName, use the net's own
+     *                       name instead (otherwise nothing is ticked).
      * @return false if the net has no subgraphs
      */
-    bool Collect( const wxString& aNetName, const wxString& aPreferredName = wxEmptyString );
+    bool Collect( const wxString& aNetName, const wxString& aPreferredName = wxEmptyString,
+                  bool aFallback = true );
 
     const wxString& GetNetName() const { return m_netName; }
 

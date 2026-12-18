@@ -112,9 +112,15 @@ DIALOG_ZONE_MANAGER::DIALOG_ZONE_MANAGER( PCB_BASE_FRAME* aParent ) :
     m_modelZonesOverview->ApplyFilter( m_filterCtrl->GetValue(), m_viewZonesOverview->GetSelection() );
 
     if( m_modelZonesOverview->GetCount() )
+    {
+        // Select the row whose zone is shown, so row actions (delete, priority) apply to it
+        m_viewZonesOverview->Select( m_modelZonesOverview->GetItem( 0 ) );
         SelectZoneTableItem( m_modelZonesOverview->GetItem( 0 ) );
+    }
     else
+    {
         m_panelZoneProperties->SetZone( nullptr );
+    }
 
     // Control values set before the dialog is shown may not render, so re-apply them once
     // it is on screen (issue 24797).
