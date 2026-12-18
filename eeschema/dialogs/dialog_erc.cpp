@@ -358,6 +358,10 @@ void DIALOG_ERC::createFilterBar()
 {
     m_filterBar = new RC_FILTER_BAR( m_markerDataView->GetParent(), m_markerTreeModel );
 
+    // The filter applies only when the bar's own handlers run; restoring its controls'
+    // values behind its back would show a filter the list doesn't use.
+    OptOut( m_filterBar );
+
     m_filterBar->AddGroupOption( _( "Sheet" ),
             [this]( const std::shared_ptr<RC_ITEM>& aItem ) -> wxString
             {
@@ -412,6 +416,7 @@ void DIALOG_ERC::rebuildSheetCache()
     m_sheetLabels.clear();
     m_sheetOrder.clear();
     m_screenSheets.clear();
+    m_sheetScreens.clear();
 
     int order = 0;
 
@@ -423,6 +428,7 @@ void DIALOG_ERC::rebuildSheetCache()
                                                 path.PathHumanReadable( false ) );
         m_sheetOrder[hash] = order++;
         m_screenSheets.emplace( static_cast<const void*>( path.LastScreen() ), hash ); // keeps the first
+        m_sheetScreens[hash] = path.LastScreen();
     }
 }
 
@@ -446,6 +452,36 @@ size_t DIALOG_ERC::sheetHashOf( const std::shared_ptr<RC_ITEM>& aItem ) const
 }
 
 
+bool DIALOG_ERC::isOnSheet( const std::shared_ptr<RC_ITEM>& aItem, size_t aSheetHash ) const
+{
+    std::shared_ptr<ERC_ITEM> ercItem = std::static_pointer_cast<ERC_ITEM>( aItem );
+
+    if( ercItem->IsSheetSpecific() )
+        return ercItem->GetSpecificSheetPath().GetCurrentHash() == aSheetHash;
+
+    if( SCH_MARKER* marker = dynamic_cast<SCH_MARKER*>( aItem->GetParent() ) )
+    {
+        auto it = m_sheetScreens.find( aSheetHash );
+
+        if( it != m_sheetScreens.end() )
+            return it->second == static_cast<const void*>( marker->GetParent() );
+    }
+
+    return false;
+}
+
+
+void DIALOG_ERC::OnCurrentSheetChanged()
+{
+    if( m_filterBar && m_filterBar->GetScope() == 1 )    // "Current sheet"
+    {
+        m_filterBar->ApplyToModel();
+        m_markerTreeModel->Refresh();
+        updateDisplayedCounts();
+    }
+}
+
+
 void DIALOG_ERC::updateSheetScopes()
 {
     rebuildSheetCache();
@@ -456,7 +492,7 @@ void DIALOG_ERC::updateSheetScopes()
     scopes.emplace_back( _( "Current sheet" ),
             [this]( const std::shared_ptr<RC_ITEM>& aItem )
             {
-                return sheetHashOf( aItem ) == m_parent->GetCurrentSheet().GetCurrentHash();
+                return isOnSheet( aItem, m_parent->GetCurrentSheet().GetCurrentHash() );
             } );
 
     // Same order as the sheet cache (page numbers)
@@ -476,7 +512,7 @@ void DIALOG_ERC::updateSheetScopes()
             scopes.emplace_back( m_sheetLabels[hash],
                     [this, sheetHash]( const std::shared_ptr<RC_ITEM>& aItem )
                     {
-                        return sheetHashOf( aItem ) == sheetHash;
+                        return isOnSheet( aItem, sheetHash );
                     } );
         }
     }
@@ -571,6 +607,20 @@ void DIALOG_ERC::OnDeleteAllClick( wxCommandEvent& event )
 {
     bool includeExclusions = false;
     int  numExcluded = 0;
+
+    if( m_markerTreeModel->IsFiltered() )
+    {
+        int hidden = m_markerTreeModel->GetUnfilteredMarkerCount()
+                     - m_markerTreeModel->GetShownMarkerCount();
+
+        if( hidden > 0
+                && !IsOK( this, wxString::Format( _( "The filter hides %d marker(s).  Delete All "
+                                                     "Markers deletes those too.\n\nContinue?" ),
+                                                  hidden ) ) )
+        {
+            return;
+        }
+    }
 
     if( m_markerProvider )
         numExcluded += m_markerProvider->GetCount( RPT_SEVERITY_EXCLUSION );

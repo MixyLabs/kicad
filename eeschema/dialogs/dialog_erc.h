@@ -74,6 +74,9 @@ public:
     void UpdateData();
     void UpdateAnnotationWarning();
 
+    /// The schematic editor switched sheets; refreshes a list scoped to the current sheet.
+    void OnCurrentSheetChanged();
+
 private:
     int getSeverities();
 
@@ -122,6 +125,10 @@ private:
     void   updateSheetScopes();
     size_t sheetHashOf( const std::shared_ptr<RC_ITEM>& aItem ) const;
 
+    /// True if the violation shows on the sheet instance \a aSheetHash.  Markers that aren't
+    /// sheet-specific show on every instance of a reused sheet.
+    bool   isOnSheet( const std::shared_ptr<RC_ITEM>& aItem, size_t aSheetHash ) const;
+
 private:
     SCH_EDIT_FRAME*    m_parent;
     SCHEMATIC*         m_currentSchematic;
@@ -147,4 +154,5 @@ private:
     std::map<size_t, wxString>    m_sheetLabels;
     std::map<size_t, int>         m_sheetOrder;
     std::map<const void*, size_t> m_screenSheets;    // first sheet path using each screen
+    std::map<size_t, const void*> m_sheetScreens;    // screen of each sheet path
 };

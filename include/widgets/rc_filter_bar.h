@@ -61,6 +61,9 @@ public:
     void SetScopeOptions( const wxString& aLabel,
                           const std::vector<std::pair<wxString, ITEM_FILTER_FN>>& aOptions );
 
+    /// Index of the selected scope option (0 = the first, "everything" option).
+    int  GetScope() const;
+
     int  GetGroupBy() const;
     void SetGroupBy( int aIndex );
     int  GetSortBy() const;

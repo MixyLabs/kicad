@@ -1513,6 +1513,20 @@ void DIALOG_DRC::OnDeleteAllClick( wxCommandEvent& aEvent )
 
     int  numExcluded = 0;
 
+    if( m_markersTreeModel->IsFiltered() )
+    {
+        int hidden = m_markersTreeModel->GetUnfilteredMarkerCount()
+                     - m_markersTreeModel->GetShownMarkerCount();
+
+        if( hidden > 0
+                && !IsOK( this, wxString::Format( _( "The filter hides %d marker(s).  Delete All "
+                                                     "Markers deletes those too.\n\nContinue?" ),
+                                                  hidden ) ) )
+        {
+            return;
+        }
+    }
+
     if( m_markersProvider )
         numExcluded += m_markersProvider->GetCount( RPT_SEVERITY_EXCLUSION );
 
@@ -1718,6 +1732,10 @@ void DIALOG_DRC::updateDisplayedCounts()
 void DIALOG_DRC::createFilterBar()
 {
     m_filterBar = new RC_FILTER_BAR( m_markerDataView->GetParent(), m_markersTreeModel );
+
+    // The filter applies only when the bar's own handlers run; restoring its controls'
+    // values behind its back would show a filter the list doesn't use.
+    OptOut( m_filterBar );
 
     auto layerOf =
             []( const std::shared_ptr<RC_ITEM>& aItem ) -> int

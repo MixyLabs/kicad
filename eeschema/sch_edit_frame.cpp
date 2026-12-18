@@ -2383,6 +2383,9 @@ void SCH_EDIT_FRAME::DisplayCurrentSheet()
     GetCurrentSheet().LastScreen()->TestDanglingEnds();
     RefreshOperatingPointDisplay();
 
+    if( m_ercDialog )
+        m_ercDialog->OnCurrentSheetChanged();
+
     SCH_SELECTION_TOOL* selectionTool = m_toolManager->GetTool<SCH_SELECTION_TOOL>();
 
     wxCHECK( selectionTool, /* void */ );

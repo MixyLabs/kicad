@@ -261,6 +261,7 @@ public:
     RC_TREE_NODE*              m_Parent;
     std::vector<RC_TREE_NODE*> m_Children;
     wxString                   m_GroupLabel;      ///< Only for GROUP nodes
+    int                        m_GroupTotal = 0;  ///< GROUP: matching markers, listed or not
 };
 
 
@@ -315,8 +316,11 @@ public:
 
     bool IsFiltered() const { return m_filterFn || !m_filterTerms.empty(); }
 
-    /// Number of marker rows currently in the tree.
-    int GetShownMarkerCount() const { return (int) m_markers.size(); }
+    /// Number of marker rows currently in the tree (capped for large lists).
+    int GetListedMarkerCount() const { return (int) m_markers.size(); }
+
+    /// Number of markers passing the text/scope filters, including any beyond the list cap.
+    int GetShownMarkerCount() const { return m_matchedCount; }
 
     /// Number of markers the provider offers before text/scope filtering.
     int GetUnfilteredMarkerCount() const;
@@ -432,6 +436,7 @@ protected:
 
     /// Every marker node in display order (owned through m_tree).
     std::vector<RC_TREE_NODE*>         m_markers;
+    int                                m_matchedCount = 0;
 
     std::vector<wxString>              m_filterTerms;       // lower-case
     ITEM_FILTER_FN                     m_filterFn;

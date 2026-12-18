@@ -19,6 +19,8 @@
 
 #include <widgets/rc_filter_bar.h>
 
+#include <algorithm>
+
 #include <marker_base.h>
 #include <widgets/ui_common.h>
 
@@ -48,6 +50,7 @@ RC_FILTER_BAR::RC_FILTER_BAR( wxWindow* aParent, RC_TREE_MODEL* aModel ) :
                                  wxDefaultSize, wxTE_PROCESS_ENTER );
     m_search->ShowCancelButton( true );
     m_search->SetDescriptiveText( _( "Filter violations" ) );
+    m_search->SetMinSize( wxSize( FromDIP( 160 ), -1 ) );
     m_search->SetToolTip( _( "Show only violations whose message or affected items contain "
                              "all of the given words" ) );
     sizer->Add( m_search, 1, wxALIGN_CENTER_VERTICAL | wxRIGHT, 8 );
@@ -163,7 +166,17 @@ void RC_FILTER_BAR::SetScopeOptions( const wxString& aLabel,
     m_scopeLabel->SetLabel( aLabel );
     m_scopeLabel->Show( !aOptions.empty() );
     m_scope->Show( !aOptions.empty() );
+    // Sheet paths can be long; don't let them squeeze the search box.
+    m_scope->SetMinSize( wxDefaultSize );
+    m_scope->InvalidateBestSize();
+    m_scope->SetMinSize( wxSize( std::min( m_scope->GetBestSize().x, FromDIP( 220 ) ), -1 ) );
     Layout();
+}
+
+
+int RC_FILTER_BAR::GetScope() const
+{
+    return std::max( 0, m_scope->GetSelection() );
 }
 
 

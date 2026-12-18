@@ -409,6 +409,7 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
         m_rcItemsProvider->SetSeverities( m_severities );
 
     clearTree();
+    m_matchedCount = 0;
 
     if( !m_rcItemsProvider )
         return;
@@ -444,9 +445,6 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
 
     for( const std::shared_ptr<RC_ITEM>& rcItem : items )
     {
-        if( m_markers.size() >= maxMarkers )
-            break;
-
         RC_TREE_NODE* n = createMarkerNode( nullptr, rcItem );
 
         if( !matchesFilterText( n ) )
@@ -456,9 +454,38 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
             continue;
         }
 
+        m_matchedCount++;
+
+        wxString      key;
+        RC_TREE_NODE* existingGroup = nullptr;
+
         if( m_groupKeyFn )
         {
-            wxString       key = m_groupKeyFn( rcItem );
+            key = m_groupKeyFn( rcItem );
+
+            auto it = groups.find( key );
+
+            if( it != groups.end() )
+            {
+                existingGroup = it->second;
+                existingGroup->m_GroupTotal++;     // counted even beyond the list cap
+            }
+        }
+
+        if( m_markers.size() >= maxMarkers )
+        {
+            // Past the cap: keep counting matches (for group headings and the status line)
+            // without listing them.
+            if( m_groupKeyFn && !existingGroup )
+                groups[key] = nullptr;
+
+            retireNodeTree( n );
+            deleteNodeTree( n );
+            continue;
+        }
+
+        if( m_groupKeyFn )
+        {
             RC_TREE_NODE*& group = groups[key];
 
             if( !group )
@@ -466,6 +493,7 @@ void RC_TREE_MODEL::rebuildTree( std::shared_ptr<RC_ITEMS_PROVIDER> aProvider, i
                 // Groups appear in order of their first (sorted) member.
                 group = createNode( nullptr, nullptr, RC_TREE_NODE::GROUP );
                 group->m_GroupLabel = key;
+                group->m_GroupTotal = 1;
                 m_tree.push_back( group );
             }
 
@@ -677,8 +705,14 @@ unsigned int RC_TREE_MODEL::GetChildren( wxDataViewItem const& aItem,
 
 wxString RC_TREE_MODEL::groupText( const RC_TREE_NODE* aNode ) const
 {
-    return wxString::Format( wxS( "%s (%d)" ), aNode->m_GroupLabel,
-                             (int) aNode->m_Children.size() );
+    int listed = (int) aNode->m_Children.size();
+    int total = std::max( listed, aNode->m_GroupTotal );
+
+    if( total > listed )
+        return wxString::Format( _( "%s (%d, first %d listed)" ), aNode->m_GroupLabel, total,
+                                 listed );
+
+    return wxString::Format( wxS( "%s (%d)" ), aNode->m_GroupLabel, listed );
 }
 
 
@@ -906,6 +940,10 @@ void RC_TREE_MODEL::removeMarkerNode( RC_TREE_NODE* aMarkerNode )
     retireNodeTree( aMarkerNode );
     std::erase( siblings, aMarkerNode );
     std::erase( m_markers, aMarkerNode );
+    m_matchedCount = std::max( 0, m_matchedCount - 1 );
+
+    if( group )
+        group->m_GroupTotal = std::max( 0, group->m_GroupTotal - 1 );
     ItemDeleted( parentItem, markerItem );
     deleteNodeTree( aMarkerNode );
 
