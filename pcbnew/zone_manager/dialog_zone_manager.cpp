@@ -446,7 +446,22 @@ void DIALOG_ZONE_MANAGER::OnDeleteClick( wxCommandEvent& aEvent )
         return;
     }
 
-    wxString msg = wxString::Format( _( "Delete zone '%s'?" ), originalZone->GetZoneName() );
+    // Most zones are unnamed; describe them by net and layer then.
+    wxString description = originalZone->GetZoneName();
+
+    if( description.IsEmpty() )
+    {
+        description = wxString::Format( _( "%s on %s" ),
+                                         originalZone->GetNetname().IsEmpty()
+                                                 ? wxString( _( "<no net>" ) )
+                                                 : UnescapeString( originalZone->GetNetname() ),
+                                         originalZone->LayerMaskDescribe() );
+    }
+
+    wxString msg = wxString::Format( _( "Delete zone '%s'?" ), description );
+
+    if( originalZone->IsLocked() )
+        msg += wxS( "\n\n" ) + _( "This zone is locked." );
 
     if( !IsOK( this, msg ) )
         return;

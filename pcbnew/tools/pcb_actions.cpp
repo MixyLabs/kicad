@@ -2650,7 +2650,7 @@ TOOL_ACTION PCB_ACTIONS::toggleRouterAllowViolations( TOOL_ACTION_ARGS()
                      "violations allowed, so tracks and vias may be placed over obstacles. "
                      "Toggle again to restore the previous router mode." ) )
         .ToolbarState( TOOLBAR_STATE::TOGGLE )
-        .Icon( BITMAPS::drc_off )
+        .Icon( BITMAPS::marker_exclude )
         .Flags( AF_NONE ) );
 
 TOOL_ACTION PCB_ACTIONS::selectLayerPair( TOOL_ACTION_ARGS()

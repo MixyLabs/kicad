@@ -798,6 +798,38 @@ void BOARD_INSPECTION_TOOL::InspectDRCError( const std::shared_ptr<RC_ITEM>& aDR
         r->Report( wxString::Format( _( "Resolved min clearance: %s." ), clearanceStr ) );
         break;
 
+    case DRCE_STARVED_THERMAL:
+    {
+        // a: the pad, b: the zone it connects to
+        if( ZONE* zone = dynamic_cast<ZONE*>( b ) )
+            layer = zone->GetFirstLayer();
+
+        r = dialog->AddHTMLPage( _( "Thermal Relief" ) );
+
+        if( b )
+            reportHeader( _( "Thermal relief resolution for:" ), a, b, layer, r );
+        else
+            reportHeader( _( "Thermal relief resolution for:" ), a, r );
+
+        if( compileError )
+            reportCompileError( r );
+
+        constraint = drcEngine->EvalRules( MIN_RESOLVED_SPOKES_CONSTRAINT, a, b, layer, r );
+
+        r->Report( "" );
+        r->Report( wxString::Format( _( "Resolved minimum spoke count: %d." ),
+                                     constraint.m_Value.Min() ) );
+
+        r->Report( "" );
+        r->Report( "" );
+        constraint = drcEngine->EvalRules( THERMAL_SPOKE_WIDTH_CONSTRAINT, a, b, layer, r );
+
+        r->Report( "" );
+        r->Report( wxString::Format( _( "Resolved spoke width: %s." ),
+                                     m_frame->StringFromValue( constraint.m_Value.Opt(), true ) ) );
+        break;
+    }
+
     case DRCE_CLEARANCE:
         if( a->Type() == PCB_TRACE_T || a->Type() == PCB_ARC_T )
         {

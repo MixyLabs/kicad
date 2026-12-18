@@ -30,6 +30,11 @@ DIALOG_PNS_SETTINGS::DIALOG_PNS_SETTINGS( wxWindow* aParent, PNS::ROUTING_SETTIN
         DIALOG_PNS_SETTINGS_BASE( aParent ),
         m_settings( aSettings )
 {
+    // Every control mirrors the live router settings (which the Allow Routing Collisions
+    // toggle and the router mode actions change behind this dialog's back); don't restore
+    // stale values over them.
+    OptOut( this );
+
     // Load widgets' values from settings
     switch( m_settings.Mode() )
     {

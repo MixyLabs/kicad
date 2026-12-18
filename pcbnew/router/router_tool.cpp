@@ -20,6 +20,7 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <set>
 #include <wx/filedlg.h>
 #include <wx/hyperlink.h>
 #include <advanced_config.h>
@@ -1716,7 +1717,14 @@ int ROUTER_TOOL::SettingsDialog( const TOOL_EVENT& aEvent )
 {
     DIALOG_PNS_SETTINGS settingsDlg( frame(), m_router->Settings() );
 
-    settingsDlg.ShowModal();
+    if( settingsDlg.ShowModal() == wxID_OK && m_allowViolationsToggled )
+    {
+        // Settings chosen explicitly in the dialog replace the temporary toggle.
+        const PNS::ROUTING_SETTINGS& settings = m_router->Settings();
+
+        if( settings.Mode() != PNS::RM_MarkObstacles || !settings.GetAllowDRCViolationsSetting() )
+            m_allowViolationsToggled = false;
+    }
 
     UpdateMessagePanel();
 
@@ -1781,7 +1789,13 @@ int ROUTER_TOOL::ToggleAllowViolations( const TOOL_EVENT& aEvent )
 {
     PNS::ROUTING_SETTINGS& settings = m_router->Settings();
 
-    if( settings.AllowDRCViolations() )
+    if( settings.AllowDRCViolations() && !m_allowViolationsToggled )
+    {
+        // Violations were allowed in the router settings, not by this toggle: switching off
+        // keeps the current (highlight collisions) mode and just stops allowing violations.
+        settings.SetAllowDRCViolations( false );
+    }
+    else if( settings.AllowDRCViolations() )
     {
         // Switching off: restore whatever was active before the toggle.  If the user had
         // highlight mode with violations allowed to begin with, fall back to plain highlight.
@@ -2015,8 +2029,16 @@ int ROUTER_TOOL::OptimizeSelected( const TOOL_EVENT& aEvent )
     if( dpSkipped > 0 )
         frame->ShowInfoBarMsg( _( "Differential pair members cannot be optimized." ) );
 
+    bool                          committed = false;
+    std::set<BOARD_CONNECTED_ITEM*> handled;    // segments of lines already processed
+
     for( BOARD_CONNECTED_ITEM* trackItem : trackItems )
     {
+        // Several selected segments of one line: the line is optimized once (and its old
+        // segments may already be gone from the board).
+        if( handled.count( trackItem ) )
+            continue;
+
         PNS::ITEM* pnsItem = world->FindItemByParent( trackItem );
 
         if( !pnsItem || !pnsItem->OfKind( PNS::ITEM::SEGMENT_T | PNS::ITEM::ARC_T ) )
@@ -2025,6 +2047,12 @@ int ROUTER_TOOL::OptimizeSelected( const TOOL_EVENT& aEvent )
         PNS::LINKED_ITEM* linkedItem = static_cast<PNS::LINKED_ITEM*>( pnsItem );
 
         PNS::LINE originalLine = world->AssembleLine( linkedItem );
+
+        for( PNS::LINKED_ITEM* link : originalLine.Links() )
+        {
+            if( BOARD_CONNECTED_ITEM* parent = dynamic_cast<BOARD_CONNECTED_ITEM*>( link->Parent() ) )
+                handled.insert( parent );
+        }
 
         // TODO: could allow these once we have arc-aware drag/optimize
         if( originalLine.ArcCount() > 0 )
@@ -2057,8 +2085,14 @@ int ROUTER_TOOL::OptimizeSelected( const TOOL_EVENT& aEvent )
         }
 
         branch->Add( optimizedLine );
+
+        // One undo step for the whole command: later lines append to the first commit.
+        m_iface->SetCommitFlags( committed ? APPEND_UNDO : 0 );
         m_router->CommitRouting( branch );
+        committed = true;
     }
+
+    m_iface->SetCommitFlags( 0 );
 
     return 0;
 }
