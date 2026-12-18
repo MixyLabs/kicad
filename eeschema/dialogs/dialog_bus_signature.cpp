@@ -115,8 +115,8 @@ DIALOG_BUS_SIGNATURE::DIALOG_BUS_SIGNATURE( SCH_EDIT_FRAME* aParent,
     m_tree = new wxTreeListCtrl( this, wxID_ANY, wxDefaultPosition, FromDIP( wxSize( 760, 260 ) ),
                                  wxTL_CHECKBOX | wxTL_3STATE | wxTL_SINGLE );
     m_tree->AppendColumn( _( "Occurrence" ), FromDIP( 200 ) );
-    m_tree->AppendColumn( _( "Current" ), FromDIP( 170 ) );
-    m_tree->AppendColumn( _( "New" ), FromDIP( 170 ) );
+    m_tree->AppendColumn( _( "Current Text" ), FromDIP( 170 ) );
+    m_tree->AppendColumn( _( "New Text" ), FromDIP( 170 ) );
     m_tree->AppendColumn( _( "Note" ), FromDIP( 220 ) );
     mainSizer->Add( m_tree, 1, wxEXPAND | wxALL, 10 );
 

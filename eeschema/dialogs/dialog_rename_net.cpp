@@ -76,8 +76,8 @@ DIALOG_RENAME_NET::DIALOG_RENAME_NET( SCH_EDIT_FRAME* aParent, NET_RENAMER& aRen
     m_tree = new wxTreeListCtrl( this, wxID_ANY, wxDefaultPosition, FromDIP( wxSize( 760, 320 ) ),
                                  wxTL_CHECKBOX | wxTL_3STATE | wxTL_SINGLE );
     m_tree->AppendColumn( _( "Occurrence" ), FromDIP( 230 ) );
-    m_tree->AppendColumn( _( "Current" ), FromDIP( 150 ) );
-    m_tree->AppendColumn( _( "New" ), FromDIP( 150 ) );
+    m_tree->AppendColumn( _( "Current Text" ), FromDIP( 150 ) );
+    m_tree->AppendColumn( _( "New Text" ), FromDIP( 150 ) );
     m_tree->AppendColumn( _( "Note" ), FromDIP( 220 ) );
     mainSizer->Add( m_tree, 1, wxEXPAND | wxALL, 10 );
 
