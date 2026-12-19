@@ -938,6 +938,10 @@ wxString EDA_BASE_FRAME::GetRunMenuCommandDescription( const TOOL_ACTION& aActio
            {
                wxString menuTitleLabel = menuBar->GetMenuLabelText( ii );
 
+               // Some platforms report an empty title; "Run:  > Item" reads as a glitch.
+               if( menuTitleLabel.IsEmpty() )
+                   break;
+
                menuTitleLabel.Replace( wxS( "&" ), wxS( "&&" ) );
                menuItemLabel.Replace( wxS( "&" ), wxS( "&&" ) );
 

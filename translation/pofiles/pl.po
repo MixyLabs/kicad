@@ -11921,7 +11921,7 @@ msgstr "Otwórz folder ustawień"
 #: common/widgets/paged_dialog.cpp:341
 #, c-format
 msgid "Reset %s to Defaults"
-msgstr "Resetuj %s do domyślnych"
+msgstr "Przywróć domyślne: %s"
 
 #: common/widgets/panel_design_block_chooser.cpp:406
 #: cvpcb/cvpcb_mainframe.cpp:985
@@ -13911,7 +13911,7 @@ msgstr "Edycja zignorowanych testów"
 #: pcbnew/dialogs/dialog_drc_base.cpp:168
 #, c-format
 msgid "Ignored Tests (%s)"
-msgstr "Zignorowanych testów (%s)"
+msgstr "Zignorowane testy (%s)"
 
 #: eeschema/dialogs/dialog_erc_base.cpp:164
 #: pcbnew/dialogs/dialog_drc_base.cpp:210
