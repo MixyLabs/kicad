@@ -402,6 +402,63 @@ void SCH_EDIT_FRAME::SendCrossProbeNetName( const wxString& aNetName )
 }
 
 
+static void appendCrossProbeNets( const SCH_CONNECTION* aConnection, std::vector<wxString>& aNets,
+                                  std::set<wxString>& aSeen )
+{
+    if( !aConnection )
+        return;
+
+    if( aConnection->IsNet() )
+    {
+        if( aSeen.insert( aConnection->Name() ).second )
+            aNets.push_back( aConnection->Name() );
+
+        return;
+    }
+
+    // TODO: This could be replaced by just sending the bus name once we have bus contents
+    // included as part of the netlist sent from Eeschema to Pcbnew (and thus Pcbnew can
+    // natively keep track of bus membership)
+    for( const std::shared_ptr<SCH_CONNECTION>& member : aConnection->AllMembers() )
+    {
+        if( member->IsNet() && aSeen.insert( member->Name() ).second )
+            aNets.push_back( member->Name() );
+    }
+}
+
+
+void SCH_EDIT_FRAME::sendCrossProbeNets( const std::vector<wxString>& aNets )
+{
+    if( aNets.empty() )
+        return;
+
+    if( aNets.size() == 1 )
+    {
+        SendCrossProbeNetName( aNets[0] );
+        return;
+    }
+
+    wxString nets = aNets[0];
+
+    for( size_t i = 1; i < aNets.size(); i++ )
+        nets << "," << aNets[i];
+
+    std::string packet = fmt::format( "$NETS: \"{}\"", TO_UTF8( nets ) );
+
+    if( Kiface().IsSingle() )
+    {
+        SendCommand( MSG_TO_PCB, packet );
+    }
+    else
+    {
+        // Typically ExpressMail is going to be s-expression packets, but since
+        // we have existing interpreter of the cross probe packet on the other
+        // side in place, we use that here.
+        Kiway().ExpressMail( FRAME_PCB_EDITOR, MAIL_CROSS_PROBE, packet, this );
+    }
+}
+
+
 void SCH_EDIT_FRAME::SetCrossProbeConnection( const SCH_CONNECTION* aConnection )
 {
     if( !aConnection )
@@ -410,46 +467,46 @@ void SCH_EDIT_FRAME::SetCrossProbeConnection( const SCH_CONNECTION* aConnection 
         return;
     }
 
-    if( aConnection->IsNet() )
+    std::vector<wxString> nets;
+    std::set<wxString>    seen;
+
+    appendCrossProbeNets( aConnection, nets, seen );
+    sendCrossProbeNets( nets );
+}
+
+
+void SCH_EDIT_FRAME::SendCrossProbeHighlightedNets()
+{
+    if( m_highlightedConn.IsEmpty() )
     {
-        SendCrossProbeNetName( aConnection->Name() );
+        SendCrossProbeClearHighlight();
         return;
     }
 
-    if( aConnection->Members().empty() )
-        return;
+    CONNECTION_GRAPH*     graph = Schematic().ConnectionGraph();
+    std::vector<wxString> nets;
+    std::set<wxString>    seen;
 
-    auto all_members = aConnection->AllMembers();
+    auto add =
+            [&]( const wxString& aName )
+            {
+                CONNECTION_SUBGRAPH* sg = graph ? graph->FindFirstSubgraphByName( aName ) : nullptr;
 
-    wxString nets = all_members[0]->Name();
+                if( sg && sg->GetDriverConnection() )
+                    appendCrossProbeNets( sg->GetDriverConnection(), nets, seen );
+                else if( seen.insert( aName ).second )
+                    nets.push_back( aName );
+            };
 
-    if( all_members.size() == 1 )
-    {
-        SendCrossProbeNetName( nets );
-        return;
-    }
+    add( m_highlightedConn );
 
-    // TODO: This could be replaced by just sending the bus name once we have bus contents
-    // included as part of the netlist sent from Eeschema to Pcbnew (and thus Pcbnew can
-    // natively keep track of bus membership)
+    for( const wxString& extra : m_additionalHighlightedConns )
+        add( extra );
 
-    for( size_t i = 1; i < all_members.size(); i++ )
-        nets << "," << all_members[i]->Name();
-
-    std::string packet = fmt::format( "$NETS: \"{}\"", TO_UTF8( nets ) );
-
-    if( !packet.empty() )
-    {
-        if( Kiface().IsSingle() )
-            SendCommand( MSG_TO_PCB, packet );
-        else
-        {
-            // Typically ExpressMail is going to be s-expression packets, but since
-            // we have existing interpreter of the cross probe packet on the other
-            // side in place, we use that here.
-            Kiway().ExpressMail( FRAME_PCB_EDITOR, MAIL_CROSS_PROBE, packet, this );
-        }
-    }
+    if( nets.empty() )
+        SendCrossProbeClearHighlight();
+    else
+        sendCrossProbeNets( nets );
 }
 
 

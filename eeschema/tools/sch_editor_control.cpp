@@ -1123,6 +1123,7 @@ static bool highlightNet( TOOL_MANAGER* aToolMgr, const VECTOR2D& aPosition, boo
     else if( aAdditive && !editFrame->GetHighlightedConnection().IsEmpty() )
     {
         editFrame->ToggleAdditionalHighlightedConnection( connName );
+        editFrame->SendCrossProbeHighlightedNets();
     }
     else
     {

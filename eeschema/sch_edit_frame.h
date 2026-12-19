@@ -313,6 +313,12 @@ public:
     void SetCrossProbeConnection( const SCH_CONNECTION* aConnection );
 
     /**
+     * Send the primary highlighted connection plus all additional (multi-net) highlighted
+     * connections to Pcbnew, or clear the Pcbnew highlight if nothing is highlighted.
+     */
+    void SendCrossProbeHighlightedNets();
+
+    /**
      * Tell Pcbnew to clear the existing highlighted net, if one exists
      */
     void SendCrossProbeClearHighlight();
@@ -974,6 +980,9 @@ protected:
 #endif
 
 private:
+    /// Send a list of net names to Pcbnew as a single $NET or $NETS cross-probe packet.
+    void sendCrossProbeNets( const std::vector<wxString>& aNets );
+
     // Called when resizing the Hierarchy Navigator panel
     void OnResizeHierarchyNavigator( wxSizeEvent& aEvent );
 
