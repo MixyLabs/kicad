@@ -104,6 +104,9 @@ public:
 
     int AssignNetclass( const TOOL_EVENT& aEvent );
     int CreateBusAlias( const TOOL_EVENT& aEvent );
+
+    /// Place a bus label (vector, group or both) whose members are the selected nets.
+    int CreateBusLabel( const TOOL_EVENT& aEvent );
     int RenameNet( const TOOL_EVENT& aEvent );
     int ChangeBusSignature( const TOOL_EVENT& aEvent );
 

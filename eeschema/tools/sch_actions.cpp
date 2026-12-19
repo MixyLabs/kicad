@@ -908,6 +908,13 @@ TOOL_ACTION SCH_ACTIONS::createBusAlias( TOOL_ACTION_ARGS()
         .Tooltip( _( "Create a bus alias from the selected nets" ) )
         .Icon( BITMAPS::add_bus ) );
 
+TOOL_ACTION SCH_ACTIONS::createBusLabel( TOOL_ACTION_ARGS()
+        .Name( "eeschema.EditorControl.createBusLabel" )
+        .Scope( AS_GLOBAL )
+        .FriendlyName( _( "Create Bus Label" ) )
+        .Tooltip( _( "Place a bus label whose members are the selected nets" ) )
+        .Icon( BITMAPS::add_line_label ) );
+
 TOOL_ACTION SCH_ACTIONS::renameNet( TOOL_ACTION_ARGS()
         .Name( "eeschema.EditorControl.renameNet" )
         .Scope( AS_GLOBAL )

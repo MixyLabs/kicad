@@ -621,10 +621,12 @@ bool NET_RENAMER::WouldMerge( const wxString& aNewShortName ) const
 }
 
 
-int NET_RENAMER::Apply( const wxString& aNewShortName, const std::vector<bool>& aEnabled )
+int NET_RENAMER::Apply( const wxString& aNewShortName, const std::vector<bool>& aEnabled,
+                        SCH_COMMIT* aCommit )
 {
-    SCH_COMMIT commit( m_frame );
-    int        changed = 0;
+    SCH_COMMIT  localCommit( m_frame );
+    SCH_COMMIT& commit = aCommit ? *aCommit : localCommit;
+    int         changed = 0;
 
     for( size_t ii = 0; ii < m_occurrences.size() && ii < aEnabled.size(); ++ii )
     {
@@ -652,7 +654,7 @@ int NET_RENAMER::Apply( const wxString& aNewShortName, const std::vector<bool>& 
         ++changed;
     }
 
-    if( changed )
+    if( changed && !aCommit )
         commit.Push( _( "Rename Net" ) );
 
     return changed;

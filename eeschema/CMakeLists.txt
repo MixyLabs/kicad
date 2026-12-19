@@ -108,6 +108,7 @@ set( EESCHEMA_DLGS
     dialogs/dialog_change_symbols.cpp
     dialogs/dialog_change_symbols_base.cpp
     dialogs/dialog_create_bus_alias.cpp
+    dialogs/dialog_create_bus_label.cpp
     dialogs/dialog_create_bus_alias_base.cpp
     dialogs/dialog_database_lib_settings_base.cpp
     dialogs/dialog_database_lib_settings.cpp
@@ -481,6 +482,7 @@ set( EESCHEMA_SRCS
     tools/sch_editor_control.cpp
     net_refactor.cpp
     bus_refactor.cpp
+    bus_label_builder.cpp
     tools/sch_editor_conditions.cpp
     tools/sch_find_replace_tool.cpp
     tools/sch_group_tool.cpp

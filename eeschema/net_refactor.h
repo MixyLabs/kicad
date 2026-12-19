@@ -26,6 +26,7 @@
 
 #include <sch_sheet_path.h>
 
+class SCH_COMMIT;
 class SCH_EDIT_FRAME;
 class SCH_ITEM;
 class SCH_SCREEN;
@@ -107,9 +108,11 @@ public:
 
     /**
      * Rename the occurrences flagged in \a aEnabled to \a aNewShortName (unescaped).
+     * @param aCommit if given, the changes are added to it and left for the caller to push.
      * @return number of items changed
      */
-    int Apply( const wxString& aNewShortName, const std::vector<bool>& aEnabled );
+    int Apply( const wxString& aNewShortName, const std::vector<bool>& aEnabled,
+               SCH_COMMIT* aCommit = nullptr );
 
 private:
     void addLabel( SCH_ITEM* aItem, const SCH_SHEET_PATH& aSheet );

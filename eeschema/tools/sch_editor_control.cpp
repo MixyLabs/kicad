@@ -38,6 +38,8 @@
 #include <dialogs/dialog_symbol_remap.h>
 #include <dialogs/dialog_assign_netclass.h>
 #include <dialogs/dialog_create_bus_alias.h>
+#include <dialogs/dialog_create_bus_label.h>
+#include <bus_label_builder.h>
 #include <dialogs/dialog_update_from_pcb.h>
 #include <dialogs/hotkey_cycle_popup.h>
 #include <dialogs/dialog_increment_annotations_base.h>
@@ -1552,6 +1554,77 @@ int SCH_EDITOR_CONTROL::ChangeBusSignature( const TOOL_EVENT& aEvent )
 }
 
 
+namespace
+{
+/// A labeled net picked for a bus alias or bus label.
+struct SELECTED_NET
+{
+    wxString name;          ///< Full connection name, e.g. "/sub/D0"
+    wxString localName;     ///< As written on its labels (escaped), e.g. "D0"
+};
+}
+
+
+/**
+ * The labeled single nets in the selection, ordered as they appear on the sheet (top to
+ * bottom, then left to right).  Shows an error and returns false if the selection holds an
+ * unlabeled net or a bus.
+ */
+static bool collectSelectedNets( SCH_EDIT_FRAME* aFrame, const SELECTION& aSelection,
+                                 std::vector<SELECTED_NET>& aNets )
+{
+    const SCH_SHEET_PATH& path = aFrame->GetCurrentSheet();
+
+    std::vector<std::pair<VECTOR2I, const SCH_CONNECTION*>> conns;
+
+    for( EDA_ITEM* item : aSelection )
+    {
+        SCH_ITEM* schItem = static_cast<SCH_ITEM*>( item );
+
+        if( const SCH_CONNECTION* connection = schItem->Connection( &path ) )
+            conns.emplace_back( schItem->GetBoundingBox().GetCenter(), connection );
+    }
+
+    std::stable_sort( conns.begin(), conns.end(),
+                      []( const auto& a, const auto& b )
+                      {
+                          if( a.first.y != b.first.y )
+                              return a.first.y < b.first.y;
+
+                          return a.first.x < b.first.x;
+                      } );
+
+    std::set<wxString> seen;
+
+    for( const auto& [pos, conn] : conns )
+    {
+        if( !conn->Driver()
+            || CONNECTION_SUBGRAPH::GetDriverPriority( conn->Driver() )
+                       < CONNECTION_SUBGRAPH::PRIORITY::SHEET_PIN )
+        {
+            aFrame->ShowInfoBarError( _( "All selected nets must be labeled." ) );
+            return false;
+        }
+
+        if( conn->IsBus() )
+        {
+            aFrame->ShowInfoBarError( _( "Select individual labeled nets, not a bus." ) );
+            return false;
+        }
+
+        wxString localName = conn->LocalName();
+
+        if( !UnescapeString( localName ).Strip( wxString::both ).IsEmpty()
+                && seen.insert( localName ).second )
+        {
+            aNets.push_back( { conn->Name(), localName } );
+        }
+    }
+
+    return true;
+}
+
+
 int SCH_EDITOR_CONTROL::CreateBusAlias( const TOOL_EVENT& aEvent )
 {
     SCH_SELECTION_TOOL* selectionTool = m_toolMgr->GetTool<SCH_SELECTION_TOOL>();
@@ -1559,46 +1632,15 @@ int SCH_EDITOR_CONTROL::CreateBusAlias( const TOOL_EVENT& aEvent )
     if( !selectionTool )
         return 0;
 
-    const SCH_SHEET_PATH path = m_frame->GetCurrentSheet();
+    std::vector<SELECTED_NET> nets;
 
-    std::set<wxString>    memberSet;
+    if( !collectSelectedNets( m_frame, selectionTool->GetSelection(), nets ) )
+        return 0;
+
     std::vector<wxString> members;
 
-    const auto addMember =
-            [&]( const auto& aConn ) -> bool
-            {
-                if( !aConn.Driver()
-                    || CONNECTION_SUBGRAPH::GetDriverPriority( aConn.Driver() )
-                               < CONNECTION_SUBGRAPH::PRIORITY::SHEET_PIN )
-                {
-                    m_frame->ShowInfoBarError( _( "All selected nets must be labeled." ) );
-                    return false;
-                }
-
-                if( aConn.IsBus() )
-                {
-                    m_frame->ShowInfoBarError( _( "Select individual labeled nets, not a bus." ) );
-                    return false;
-                }
-
-                wxString name = UnescapeString( aConn.LocalName() ).Strip( wxString::both );
-
-                if( !name.IsEmpty() && memberSet.insert( name ).second )
-                    members.push_back( name );
-
-                return true;
-            };
-
-    for( EDA_ITEM* item : selectionTool->GetSelection() )
-    {
-        SCH_ITEM* schItem = static_cast<SCH_ITEM*>( item );
-
-        if( const SCH_CONNECTION* connection = schItem->Connection( &path ) )
-        {
-            if( !addMember( *connection ) )
-                return 0;
-        }
-    }
+    for( const SELECTED_NET& net : nets )
+        members.push_back( UnescapeString( net.localName ).Strip( wxString::both ) );
 
     if( members.size() < 2 )
     {
@@ -1627,6 +1669,112 @@ int SCH_EDITOR_CONTROL::CreateBusAlias( const TOOL_EVENT& aEvent )
         m_toolMgr->PostAction<wxString*>( SCH_ACTIONS::placeLabel,
                                           new wxString( wxT( "{" ) + aliasName + wxT( "}" ) ) );
     }
+
+    return 0;
+}
+
+
+int SCH_EDITOR_CONTROL::CreateBusLabel( const TOOL_EVENT& aEvent )
+{
+    SCH_SELECTION_TOOL* selectionTool = m_toolMgr->GetTool<SCH_SELECTION_TOOL>();
+
+    if( !selectionTool )
+        return 0;
+
+    std::vector<SELECTED_NET> nets;
+
+    if( !collectSelectedNets( m_frame, selectionTool->GetSelection(), nets ) )
+        return 0;
+
+    if( nets.size() < 2 )
+    {
+        m_frame->ShowInfoBarError( _( "Select at least two labeled nets." ) );
+        return 0;
+    }
+
+    std::vector<wxString> names;
+
+    for( const SELECTED_NET& net : nets )
+        names.push_back( UnescapeString( net.localName ) );
+
+    BUS_LABEL_BUILDER builder( names );
+    wxString          busName;
+    bool              renameNets = false;
+
+    // Nets named PREFIX.member already say which bus they belong to; otherwise ask.
+    if( builder.GetCommonPrefix().IsEmpty() )
+    {
+        DIALOG_CREATE_BUS_LABEL dlg( m_frame, builder );
+
+        if( dlg.ShowModal() != wxID_OK )
+            return 0;
+
+        busName = dlg.GetBusName();
+        renameNets = dlg.GetRenameNets();
+    }
+
+    wxString label = builder.GetLabel( busName );
+
+    if( label.IsEmpty() )
+    {
+        m_frame->ShowInfoBarError( _( "These nets cannot be described by a bus label." ) );
+        return 0;
+    }
+
+    if( renameNets )
+    {
+        // Collect every net before renaming any: renaming changes the connection graph.
+        std::vector<std::unique_ptr<NET_RENAMER>> renamers;
+        std::vector<wxString>                     newNames;
+        wxArrayString                             merges;
+
+        for( const SELECTED_NET& net : nets )
+        {
+            auto     renamer = std::make_unique<NET_RENAMER>( m_frame );
+            wxString newName = busName + wxT( "." ) + UnescapeString( net.localName );
+
+            if( !renamer->Collect( net.name, net.localName, false ) )
+                continue;
+
+            if( renamer->WouldMerge( EscapeString( newName, CTX_NETNAME ) ) )
+                merges.Add( newName );
+
+            renamers.push_back( std::move( renamer ) );
+            newNames.push_back( newName );
+        }
+
+        if( !merges.IsEmpty()
+                && !IsOK( m_frame, wxString::Format( _( "These names are already used by other "
+                                                        "nets, which will be merged with the "
+                                                        "renamed ones:\n\n%s\n\nContinue?" ),
+                                                     wxJoin( merges, '\n', 0 ) ) ) )
+        {
+            return 0;
+        }
+
+        SCH_COMMIT commit( m_frame );
+        int        changed = 0;
+
+        for( size_t ii = 0; ii < renamers.size(); ++ii )
+        {
+            std::vector<bool> enabled;
+
+            // Labels only: a bus naming the net is shared with its other members, and its
+            // text can't be rewritten one member at a time.
+            for( const NET_NAME_OCCURRENCE& occ : renamers[ii]->Occurrences() )
+                enabled.push_back( occ.matchesName
+                                   && occ.kind != NET_NAME_OCCURRENCE::BUS_MEMBER );
+
+            changed += renamers[ii]->Apply( newNames[ii], enabled, &commit );
+        }
+
+        if( changed )
+            commit.Push( _( "Rename Nets for Bus" ) );
+    }
+
+    wxString labelText = EscapeString( label, CTX_NETNAME );
+
+    m_toolMgr->PostAction<wxString*>( SCH_ACTIONS::placeLabel, new wxString( labelText ) );
 
     return 0;
 }
@@ -3860,6 +4008,7 @@ void SCH_EDITOR_CONTROL::setTransitions()
 
     Go( &SCH_EDITOR_CONTROL::AssignNetclass,          SCH_ACTIONS::assignNetclass.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::CreateBusAlias,          SCH_ACTIONS::createBusAlias.MakeEvent() );
+    Go( &SCH_EDITOR_CONTROL::CreateBusLabel,          SCH_ACTIONS::createBusLabel.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::RenameNet,               SCH_ACTIONS::renameNet.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::ChangeBusSignature,      SCH_ACTIONS::changeBusSignature.MakeEvent() );
     Go( &SCH_EDITOR_CONTROL::FindNetInInspector,      SCH_ACTIONS::findNetInInspector.MakeEvent() );
