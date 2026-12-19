@@ -107,7 +107,7 @@ RC_FILTER_BAR::RC_FILTER_BAR( wxWindow* aParent, RC_TREE_MODEL* aModel ) :
                    {
                        return a->GetErrorText( true ).CmpNoCase( b->GetErrorText( true ) ) < 0;
                    } );
-    AddSortOption( _( "Message" ),
+    AddSortOption( _( "Description" ),
                    []( const std::shared_ptr<RC_ITEM>& a, const std::shared_ptr<RC_ITEM>& b )
                    {
                        return a->GetErrorMessage( true ).CmpNoCase( b->GetErrorMessage( true ) ) < 0;

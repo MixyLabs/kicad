@@ -2555,7 +2555,7 @@ msgstr "Modele 3D"
 #: eeschema/widgets/panel_sch_selection_filter_base.cpp:33
 #: eeschema/widgets/search_handlers.cpp:158
 msgid "Symbols"
-msgstr "Symboli"
+msgstr "Symbole"
 
 #: common/dialog_about/AboutDialog_main.cpp:1091
 #: pcbnew/dialogs/dialog_global_deletion_base.cpp:37
@@ -13750,7 +13750,7 @@ msgstr "prawidłowe"
 
 #: eeschema/dialogs/dialog_erc.cpp:750 pcbnew/dialogs/dialog_drc.cpp:751
 msgid "Remove exclusion for this violation"
-msgstr "Usuń wykluczenia dla tego naruszenia zasad"
+msgstr "Usuń wykluczenie tego naruszenia"
 
 #: eeschema/dialogs/dialog_erc.cpp:751 pcbnew/dialogs/dialog_drc.cpp:752
 #, c-format
@@ -13773,7 +13773,7 @@ msgstr "Zostanie wykluczone z listy %s"
 
 #: eeschema/dialogs/dialog_erc.cpp:763 pcbnew/dialogs/dialog_drc.cpp:772
 msgid "Exclude with comment..."
-msgstr "Wykluczenie z opcją komentarza..."
+msgstr "Wyklucz z komentarzem..."
 
 #: eeschema/dialogs/dialog_erc.cpp:791 pcbnew/dialogs/dialog_drc.cpp:803
 #, c-format
@@ -24950,7 +24950,7 @@ msgstr "Intensywność"
 #: eeschema/sim/sim_plot_tab.cpp:856 eeschema/sim/sim_plot_tab.cpp:992
 #: eeschema/widgets/search_handlers.cpp:257
 msgid "Power"
-msgstr "Port zasilania"
+msgstr "Moc"
 
 #: eeschema/sim/sim_plot_tab.cpp:934
 msgid "Voltage (swept)"
@@ -66645,9 +66645,6 @@ msgstr "Nie można utworzyć ścieżki %s do skryptów użytkownika."
 #~ msgid "Net name filter:"
 #~ msgstr "Filtrowanie nazw sieci:"
 
-#~ msgid "Group by:"
-#~ msgstr "Grupuj według:"
-
 #~ msgid "Wildcard"
 #~ msgstr "Znak wieloznaczny"
 
@@ -74292,12 +74289,6 @@ msgstr "Nie można utworzyć ścieżki %s do skryptów użytkownika."
 #~ "odnosi się do identyfikatora warstwy '%s', który nie istnieje w "
 #~ "definicjach warstw."
 
-#~ msgid "Global label"
-#~ msgstr "Etykieta globalna"
-
-#~ msgid "Hierarchical label"
-#~ msgstr "Etykieta hierarchiczna"
-
 #~ msgid "Pin number"
 #~ msgstr "Numer pinu"
 
@@ -76664,7 +76655,7 @@ msgstr "Nie można utworzyć ścieżki %s do skryptów użytkownika."
 # MixyLabs fork additions
 
 msgid "Touchpad navigation:"
-msgstr "Nawigacja touchpadem:"
+msgstr "Nawigacja płytką dotykową:"
 
 msgid "Native gestures (recommended)"
 msgstr "Natywne gesty (zalecane)"
@@ -76676,7 +76667,7 @@ msgid "Native gestures use two-finger movement to pan and pinch to zoom. Mouse w
 msgstr "Natywne gesty: przesuwanie dwoma palcami przesuwa widok, a rozsuwanie palców przybliża. Przypisania kółka myszy działają w obu trybach."
 
 msgid "Reset to Configurable Touchpad Defaults"
-msgstr "Przywróć domyślne ustawienia konfigurowalnego touchpada"
+msgstr "Przywróć domyślne ustawienia konfigurowalnej płytki dotykowej"
 
 #, c-format
 msgid "%s (%d, first %d listed)"
@@ -76919,7 +76910,7 @@ msgid "New name must keep the '%s.' prefix"
 msgstr "Nowa nazwa musi zachować przedrostek '%s.'"
 
 msgid "Member of a vector bus; rename the bus instead"
-msgstr "Członek magistrali wektorowej; zmień zamiast tego nazwę magistrali"
+msgstr "Część magistrali wektorowej; zmień nazwę magistrali"
 
 msgid "Inside the sheet"
 msgstr "Wewnątrz arkusza"
@@ -77070,3 +77061,12 @@ msgstr "Ta strefa jest zablokowana."
 
 msgid "Delete selected zone"
 msgstr "Usuń zaznaczoną strefę"
+
+msgid "Group by:"
+msgstr "Grupuj wg:"
+
+msgid "Global label"
+msgstr "Etykieta globalna"
+
+msgid "Hierarchical label"
+msgstr "Etykieta hierarchiczna"

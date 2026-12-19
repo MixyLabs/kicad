@@ -500,9 +500,19 @@ SEARCH_EVERYWHERE_DIALOG::SEARCH_EVERYWHERE_DIALOG(
     SetPosition( wxPoint( frameRect.x + ( frameRect.width - width ) / 2,
                           frameRect.y + frameRect.height / 7 ) );
 
-    m_list->SetColumnWidth( 0, width * 45 / 100 );
-    m_list->SetColumnWidth( 1, width * 37 / 100 );
-    m_list->SetColumnWidth( 2, width * 15 / 100 );
+    // Share the list's client width (minus a scrollbar) so the right-hand category column
+    // isn't clipped.
+    Layout();
+
+    int listWidth = m_list->GetClientSize().x - wxSystemSettings::GetMetric( wxSYS_VSCROLL_X, this )
+                    - FromDIP( 4 );
+
+    if( listWidth < FromDIP( 300 ) )
+        listWidth = width - FromDIP( 40 );
+
+    m_list->SetColumnWidth( 0, listWidth * 44 / 100 );
+    m_list->SetColumnWidth( 1, listWidth * 34 / 100 );
+    m_list->SetColumnWidth( 2, listWidth - listWidth * 44 / 100 - listWidth * 34 / 100 );
 
     Bind( wxEVT_CHAR_HOOK, &SEARCH_EVERYWHERE_DIALOG::onCharHook, this );
     Bind( wxEVT_TIMER, &SEARCH_EVERYWHERE_DIALOG::onTimer, this, m_debounce.GetId() );
@@ -608,6 +618,10 @@ void SEARCH_EVERYWHERE_DIALOG::refresh()
                         continue;
 
                     wxString cell = handler->GetResultCell( row, col );
+
+                    // The type column holds untranslated keys such as "Local".
+                    if( titleCol == 1 && col == 0 )
+                        cell = wxGetTranslation( cell );
 
                     if( cell.IsEmpty() )
                         continue;

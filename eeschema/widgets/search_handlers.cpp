@@ -257,7 +257,7 @@ wxString SYMBOL_SEARCH_HANDLER::getResultCell( const SCH_SEARCH_HIT& aHit, int a
 
 
 POWER_SEARCH_HANDLER::POWER_SEARCH_HANDLER( SCH_EDIT_FRAME* aFrame ) :
-        SCH_SEARCH_HANDLER( _HKI( "Power" ), aFrame )
+        SCH_SEARCH_HANDLER( _HKI( "Power symbols" ), aFrame )
 {
     m_columns.emplace_back( _HKI( "Reference" ),   2,  wxLIST_FORMAT_LEFT );
     m_columns.emplace_back( _HKI( "Value" ),       6,  wxLIST_FORMAT_LEFT );

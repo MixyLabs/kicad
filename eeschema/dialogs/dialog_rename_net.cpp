@@ -28,6 +28,7 @@
 #include <sch_edit_frame.h>
 #include <string_utils.h>
 
+#include <wx/display.h>
 #include <wx/button.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
@@ -163,6 +164,24 @@ void DIALOG_RENAME_NET::buildTree()
         m_tree->SetItemText( row, 1, UnescapeString( occ.oldText ) );
         m_tree->SetItemText( row, 3, occ.note );
         m_rows[ii] = row;
+    }
+
+    // Translated notes can be long: widen the Note column (and the dialog) to show them whole.
+    int noteWidth = 0;
+
+    for( const NET_NAME_OCCURRENCE& occ : occs )
+        noteWidth = std::max( noteWidth, m_tree->GetTextExtent( occ.note ).x );
+
+    noteWidth += FromDIP( 24 );
+
+    int extra = noteWidth - m_tree->GetColumnWidth( 3 );
+
+    if( extra > 0 )
+    {
+        int maxWidth = wxDisplay( this ).GetClientArea().width * 9 / 10;
+
+        m_tree->SetColumnWidth( 3, noteWidth );
+        SetSize( std::min( GetSize().x + extra, maxWidth ), GetSize().y );
     }
 
     for( size_t ii = 0; ii < m_rows.size(); ++ii )
