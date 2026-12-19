@@ -29,6 +29,8 @@
 #include <wx/stattext.h>
 #include <wx/textctrl.h>
 
+#include <algorithm>
+
 
 namespace
 {
@@ -65,16 +67,21 @@ DIALOG_CREATE_BUS_LABEL::DIALOG_CREATE_BUS_LABEL( SCH_EDIT_FRAME* aParent,
     OptOut( m_renameNets );
     mainSizer->Add( m_renameNets, 0, wxEXPAND | wxALL, 10 );
 
+    m_error = new wxStaticText( this, wxID_ANY, wxEmptyString );
+    m_error->SetForegroundColour( wxColour( 200, 120, 0 ) );
+    mainSizer->Add( m_error, 0, wxEXPAND | wxLEFT | wxRIGHT | wxBOTTOM, 10 );
+
     wxStdDialogButtonSizer* sdb = new wxStdDialogButtonSizer();
-    sdb->AddButton( new wxButton( this, wxID_OK, _( "Place Label" ) ) );
+    m_okButton = new wxButton( this, wxID_OK, _( "Place Label" ) );
+    sdb->AddButton( m_okButton );
     sdb->AddButton( new wxButton( this, wxID_CANCEL ) );
     sdb->Realize();
     mainSizer->Add( sdb, 0, wxEXPAND | wxALL, 5 );
 
     m_name->Bind( wxEVT_TEXT, [this]( wxCommandEvent& ) { update(); } );
 
+    SetSizer( mainSizer );
     update();
-    SetSizerAndFit( mainSizer );
     SetInitialFocus( m_name );
     finishDialogSettings();
 }
@@ -95,19 +102,33 @@ bool DIALOG_CREATE_BUS_LABEL::GetRenameNets() const
 void DIALOG_CREATE_BUS_LABEL::update()
 {
     wxString name = GetBusName();
-    wxString label = isValidBusName( name ) ? m_builder.GetLabel( name ) : wxString();
+    bool     validName = isValidBusName( name );
+    wxString label = validName ? m_builder.GetLabel( name ) : wxString();
+    wxString error;
+
+    if( !validName )
+        error = _( "A bus name cannot contain spaces, braces or brackets." );
+    else if( label.IsEmpty() )
+        error = _( "These nets cannot be described by a bus label." );
 
     m_preview->SetLabel( wxString::Format( _( "Label: %s" ),
                                            label.IsEmpty() ? wxString( wxT( "-" ) ) : label ) );
 
     m_renameNets->SetLabel( wxString::Format( _( "Rename the selected nets to %s.<member> "
                                                  "(keeps them connected to the bus)" ),
-                                              name.IsEmpty() ? wxString( wxT( "NAME" ) )
-                                                             : name ) );
-    m_renameNets->Enable( !name.IsEmpty() );
+                                              name.IsEmpty() || !validName
+                                                      ? wxString( _( "NAME" ) ) : name ) );
+    m_renameNets->Enable( !name.IsEmpty() && validName );
 
+    m_error->SetLabel( error );
+    m_error->Show( !error.IsEmpty() );
+    m_okButton->Enable( error.IsEmpty() );
+
+    // Grow to fit longer text, but never shrink while typing.
+    wxSize size = GetSize();
     Layout();
     Fit();
+    SetSize( std::max( size.x, GetSize().x ), GetSize().y );
 }
 
 

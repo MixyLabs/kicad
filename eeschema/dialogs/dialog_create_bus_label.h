@@ -24,6 +24,7 @@
 
 class BUS_LABEL_BUILDER;
 class SCH_EDIT_FRAME;
+class wxButton;
 class wxCheckBox;
 class wxStaticText;
 class wxTextCtrl;
@@ -50,6 +51,8 @@ private:
     wxTextCtrl*              m_name;
     wxStaticText*            m_preview;
     wxCheckBox*              m_renameNets;
+    wxStaticText*            m_error;
+    wxButton*                m_okButton;
 };
 
 #endif // DIALOG_CREATE_BUS_LABEL_H

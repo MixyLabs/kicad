@@ -76660,3 +76660,413 @@ msgstr "Nie można utworzyć ścieżki %s do skryptów użytkownika."
 
 #~ msgid "Push changes from schematic to PCB"
 #~ msgstr "Przekazuje zmiany na schemacie do PCB"
+
+# MixyLabs fork additions
+
+msgid "Touchpad navigation:"
+msgstr "Nawigacja touchpadem:"
+
+msgid "Native gestures (recommended)"
+msgstr "Natywne gesty (zalecane)"
+
+msgid "Configurable scroll gestures"
+msgstr "Konfigurowalne gesty przewijania"
+
+msgid "Native gestures use two-finger movement to pan and pinch to zoom. Mouse wheel mappings remain active in both modes."
+msgstr "Natywne gesty: przesuwanie dwoma palcami przesuwa widok, a rozsuwanie palców przybliża. Przypisania kółka myszy działają w obu trybach."
+
+msgid "Reset to Configurable Touchpad Defaults"
+msgstr "Przywróć domyślne ustawienia konfigurowalnego touchpada"
+
+#, c-format
+msgid "%s (%d, first %d listed)"
+msgstr "%s (%d, wyświetlono pierwsze %d)"
+
+msgid "Search Everywhere..."
+msgstr "Szukaj wszędzie..."
+
+msgid "Find symbols, footprints, nets, labels and commands (press Shift twice)"
+msgstr "Znajdź symbole, footprinty, sieci, etykiety i polecenia (naciśnij dwa razy Shift)"
+
+msgid "Find Action..."
+msgstr "Znajdź polecenie..."
+
+msgid "Search for a command by name and run it"
+msgstr "Wyszukaj polecenie po nazwie i uruchom je"
+
+msgid "Search settings"
+msgstr "Szukaj w ustawieniach"
+
+msgid "Filter violations"
+msgstr "Filtruj naruszenia"
+
+msgid "Show only violations whose message or affected items contain all of the given words"
+msgstr "Pokaż tylko naruszenia, których komunikat lub elementy zawierają wszystkie podane słowa"
+
+msgid "Sort by:"
+msgstr "Sortuj wg:"
+
+#, c-format
+msgid "Showing %d of %d"
+msgstr "Wyświetlono %d z %d"
+
+msgid "Search Everywhere"
+msgstr "Szukaj wszędzie"
+
+msgid "Tab: next category"
+msgstr "Tab: następna kategoria"
+
+msgid "Type to search the design or the actions..."
+msgstr "Wpisz, aby przeszukać projekt lub polecenia..."
+
+msgid "Bus not found in the connection graph."
+msgstr "Nie znaleziono magistrali w grafie połączeń."
+
+#, c-format
+msgid "%s uses a bus alias; edit alias members in Schematic Setup > Bus Alias Definitions."
+msgstr "%s używa aliasu magistrali; edytuj członków aliasu w Ustawienia schematu > Definicje aliasów magistral."
+
+msgid "Only bus groups such as {SIG1 SIG2} or USB{DP DM} and vector buses such as D[0..7] can be edited.  Bus aliases are not supported."
+msgstr "Edytować można tylko grupy magistral, np. {SIG1 SIG2} lub USB{DP DM}, oraz magistrale wektorowe, np. D[0..7].  Aliasy magistral nie są obsługiwane."
+
+#, c-format
+msgid "'%s' is removed; wires labelled with it will no longer connect to the bus."
+msgstr "'%s' zostanie usunięty; połączenia z tą etykietą nie będą już podłączone do magistrali."
+
+#, c-format
+msgid "%s no longer belong to the bus; their labels are left unchanged."
+msgstr "%s nie należą już do magistrali; ich etykiety pozostają bez zmian."
+
+#, c-format
+msgid "Member %s -> %s"
+msgstr "Członek %s -> %s"
+
+#, c-format
+msgid "Carries %s under another spelling; edit it by hand"
+msgstr "Zawiera %s w innej pisowni; edytuj ręcznie"
+
+msgid "Change Bus Signature"
+msgstr "Zmień sygnaturę magistrali"
+
+msgid "Bus:"
+msgstr "Magistrala:"
+
+msgid "Members:"
+msgstr "Członkowie:"
+
+msgid "Add..."
+msgstr "Dodaj..."
+
+msgid "Rename..."
+msgstr "Zmień nazwę..."
+
+msgid "Rename labels of member nets to match (keeps them connected)"
+msgstr "Zmień etykiety sieci członkowskich, aby pasowały (zachowuje połączenie)"
+
+msgid "Occurrence"
+msgstr "Wystąpienie"
+
+msgid "Current Text"
+msgstr "Obecny tekst"
+
+msgid "New Text"
+msgstr "Nowy tekst"
+
+msgid "Note"
+msgstr "Uwaga"
+
+msgid "Refactor"
+msgstr "Refaktoryzuj"
+
+msgid "(new)"
+msgstr "(nowy)"
+
+msgid "Member name:"
+msgstr "Nazwa członka:"
+
+msgid "Member names can't be empty or contain spaces or braces."
+msgstr "Nazwa członka nie może być pusta ani zawierać spacji lub nawiasów klamrowych."
+
+msgid "Vector members must look like NAME[0..7]."
+msgstr "Członkowie wektorowi muszą mieć postać NAZWA[0..7]."
+
+msgid "The bus already has a member with this name."
+msgstr "Magistrala ma już członka o tej nazwie."
+
+msgid "Add Member"
+msgstr "Dodaj członka"
+
+msgid "Rename Member"
+msgstr "Zmień nazwę członka"
+
+#, c-format
+msgid "New bus: %s"
+msgstr "Nowa magistrala: %s"
+
+msgid "The prefix can't contain spaces, braces or dots."
+msgstr "Przedrostek nie może zawierać spacji, nawiasów klamrowych ani kropek."
+
+#, c-format
+msgid "Page %s: %s"
+msgstr "Strona %s: %s"
+
+msgid "Alias name cannot be empty."
+msgstr "Nazwa aliasu nie może być pusta."
+
+msgid "Alias name:"
+msgstr "Nazwa aliasu:"
+
+msgid "Place a bus label for this alias"
+msgstr "Umieść etykietę magistrali dla tego aliasu"
+
+msgid "Create Bus Alias"
+msgstr "Utwórz alias magistrali"
+
+msgid "Create Bus Label"
+msgstr "Utwórz etykietę magistrali"
+
+msgid "Bus name (optional):"
+msgstr "Nazwa magistrali (opcjonalnie):"
+
+msgid "Place Label"
+msgstr "Umieść etykietę"
+
+msgid "A bus name cannot contain spaces, braces or brackets."
+msgstr "Nazwa magistrali nie może zawierać spacji ani nawiasów klamrowych lub kwadratowych."
+
+msgid "These nets cannot be described by a bus label."
+msgstr "Tych sieci nie da się opisać etykietą magistrali."
+
+#, c-format
+msgid "Label: %s"
+msgstr "Etykieta: %s"
+
+#, c-format
+msgid "Rename the selected nets to %s.<member> (keeps them connected to the bus)"
+msgstr "Zmień nazwy zaznaczonych sieci na %s.<członek> (zachowuje połączenie z magistralą)"
+
+msgid "NAME"
+msgstr "NAZWA"
+
+msgid "Unknown sheet"
+msgstr "Nieznany arkusz"
+
+msgid "Current sheet"
+msgstr "Bieżący arkusz"
+
+msgid "Sheet:"
+msgstr "Arkusz:"
+
+#, c-format
+msgid "The filter hides %d marker(s).  Delete All Markers deletes those too.\n\nContinue?"
+msgstr "Filtr ukrywa znaczniki (%d).  Usuń wszystkie znaczniki usunie również je.\n\nKontynuować?"
+
+#, c-format
+msgid "Exclude %d violations"
+msgstr "Wyklucz naruszenia (%d)"
+
+#, c-format
+msgid "Exclude %d violations with comment..."
+msgstr "Wyklucz naruszenia (%d) z komentarzem..."
+
+#, c-format
+msgid "Remove exclusion for %d violations"
+msgstr "Usuń wykluczenie dla naruszeń (%d)"
+
+msgid "Occurrences:"
+msgstr "Wystąpienia:"
+
+msgid "Enter a name."
+msgstr "Wpisz nazwę."
+
+msgid "A net name can't be a bus label."
+msgstr "Nazwa sieci nie może być etykietą magistrali."
+
+msgid "A net with this name already exists; the nets will be merged."
+msgstr "Sieć o tej nazwie już istnieje; sieci zostaną scalone."
+
+#, c-format
+msgid "The net is a member of bus alias %s.\nAlias definitions are not renamed: the renamed net will leave the bus\nunless you also edit the alias in Schematic Setup."
+msgstr "Sieć należy do aliasu magistrali %s.\nDefinicje aliasów nie są zmieniane: sieć po zmianie nazwy opuści magistralę,\nchyba że zmienisz też alias w Ustawieniach schematu."
+
+msgid "Add junctions and trim wires when moving or placing items"
+msgstr "Dodawaj węzły i przycinaj połączenia przy przesuwaniu lub umieszczaniu elementów"
+
+msgid "When unchecked, moving, placing, rotating or aligning items never adds junctions or cuts wires under them. Connections are then only made by drawing wires."
+msgstr "Gdy odznaczone, przesuwanie, umieszczanie, obracanie i wyrównywanie elementów nigdy nie dodaje węzłów ani nie przecina połączeń pod nimi. Połączenia powstają wtedy tylko przez rysowanie połączeń."
+
+msgid "Sheet pin"
+msgstr "Pin arkusza"
+
+msgid "Bus member"
+msgstr "Członek magistrali"
+
+msgid "Power symbols define their net; use Change Symbol to pick another power symbol"
+msgstr "Symbole zasilania określają swoją sieć; użyj Zmień symbol, aby wybrać inny symbol zasilania"
+
+msgid "Text uses variables; edit it by hand"
+msgstr "Tekst używa zmiennych; edytuj ręcznie"
+
+msgid "Connected under another name"
+msgstr "Podłączona pod inną nazwą"
+
+#, c-format
+msgid "Pin on sheet '%s'"
+msgstr "Pin na arkuszu '%s'"
+
+#, c-format
+msgid "New name must keep the '%s.' prefix"
+msgstr "Nowa nazwa musi zachować przedrostek '%s.'"
+
+msgid "Member of a vector bus; rename the bus instead"
+msgstr "Członek magistrali wektorowej; zmień zamiast tego nazwę magistrali"
+
+msgid "Inside the sheet"
+msgstr "Wewnątrz arkusza"
+
+msgid "Entry Size"
+msgstr "Rozmiar wejścia"
+
+#, c-format
+msgid "Highlighted nets: %s and %d more"
+msgstr "Podświetlone sieci: %s i %d więcej"
+
+msgid "Place/Remove No Connect Flags"
+msgstr "Umieść/usuń flagi niepodłączenia"
+
+msgid "Create Bus Alias..."
+msgstr "Utwórz alias magistrali..."
+
+msgid "Create a bus alias from the selected nets"
+msgstr "Utwórz alias magistrali z zaznaczonych sieci"
+
+msgid "Place a bus label whose members are the selected nets"
+msgstr "Umieść etykietę magistrali, której członkami są zaznaczone sieci"
+
+msgid "Rename Net..."
+msgstr "Zmień nazwę sieci..."
+
+msgid "Rename a net on every label, sheet pin and bus that names it, across the whole hierarchy"
+msgstr "Zmień nazwę sieci na każdej etykiecie, pinie arkusza i magistrali, które ją nazywają, w całej hierarchii"
+
+msgid "Change Bus Signature..."
+msgstr "Zmień sygnaturę magistrali..."
+
+msgid "Reorder, add, remove or rename the members of a bus group, or change its prefix, updating every label that uses it"
+msgstr "Zmień kolejność, dodaj, usuń lub zmień nazwy członków grupy magistral albo zmień jej przedrostek, aktualizując każdą etykietę, która jej używa"
+
+msgid "Add/Remove Net in Highlight"
+msgstr "Dodaj/usuń sieć z podświetlenia"
+
+msgid "Add the net under the cursor to the highlighted nets, or remove it if it is already highlighted"
+msgstr "Dodaj sieć pod kursorem do podświetlonych sieci lub usuń ją, jeśli jest już podświetlona"
+
+msgid "Remove No Connect Flag"
+msgstr "Usuń flagę niepodłączenia"
+
+msgid "Select a wire, label or pin to rename its net."
+msgstr "Zaznacz połączenie, etykietę lub pin, aby zmienić nazwę jego sieci."
+
+msgid "Rename Net works on single nets, not buses."
+msgstr "Zmiana nazwy sieci działa na pojedynczych sieciach, nie na magistralach."
+
+msgid "Net not found in the connection graph."
+msgstr "Nie znaleziono sieci w grafie połączeń."
+
+msgid "No label names this net; it is named after a pin or power symbol.  Place a label to give it a name."
+msgstr "Żadna etykieta nie nazywa tej sieci; jej nazwa pochodzi od pinu lub symbolu zasilania.  Umieść etykietę, aby nadać jej nazwę."
+
+#, c-format
+msgid "Renamed net on %d item(s)."
+msgstr "Zmieniono nazwę sieci na elementach: %d."
+
+msgid "Select a bus wire or bus label to change its signature."
+msgstr "Zaznacz magistralę lub etykietę magistrali, aby zmienić jej sygnaturę."
+
+#, c-format
+msgid "Changed bus signature on %d item(s)."
+msgstr "Zmieniono sygnaturę magistrali na elementach: %d."
+
+msgid "All selected nets must be labeled."
+msgstr "Wszystkie zaznaczone sieci muszą mieć etykiety."
+
+msgid "Select individual labeled nets, not a bus."
+msgstr "Zaznacz pojedyncze sieci z etykietami, nie magistralę."
+
+msgid "Select at least two labeled nets."
+msgstr "Zaznacz co najmniej dwie sieci z etykietami."
+
+#, c-format
+msgid "These names are already used by other nets, which will be merged with the renamed ones:\n\n%s\n\nContinue?"
+msgstr "Te nazwy są już używane przez inne sieci, które zostaną scalone z sieciami po zmianie nazwy:\n\n%s\n\nKontynuować?"
+
+msgid "Rename Nets for Bus"
+msgstr "Zmień nazwy sieci dla magistrali"
+
+msgid "No layer"
+msgstr "Brak warstwy"
+
+msgid "Rule"
+msgstr "Reguła"
+
+msgid "No rule"
+msgstr "Brak reguły"
+
+msgid "Differential pair members cannot be optimized."
+msgstr "Ścieżek par różnicowych nie można optymalizować."
+
+msgid "Thermal Relief"
+msgstr "Łącze termiczne"
+
+msgid "Thermal relief resolution for:"
+msgstr "Analiza łącza termicznego dla:"
+
+#, c-format
+msgid "Resolved minimum spoke count: %d."
+msgstr "Wyznaczona minimalna liczba ramion: %d."
+
+msgid "Remove Marker Exclusion"
+msgstr "Usuń wykluczenie znacznika"
+
+msgid "Restore the selected excluded violations"
+msgstr "Przywróć zaznaczone wykluczone naruszenia"
+
+msgid "Show in Design Rules Checker"
+msgstr "Pokaż w sprawdzeniu reguł projektowych"
+
+msgid "Open the design rules checker window at the selected violation"
+msgstr "Otwórz okno sprawdzenia reguł projektowych na zaznaczonym naruszeniu"
+
+msgid "Inspect Violation"
+msgstr "Analizuj naruszenie"
+
+msgid "Show the clearance or constraint resolution behind the selected violation"
+msgstr "Pokaż analizę prześwitu lub ograniczenia stojącą za zaznaczonym naruszeniem"
+
+msgid "Fix Violation"
+msgstr "Napraw naruszenie"
+
+msgid "Run the command that resolves the selected violation"
+msgstr "Uruchom polecenie, które usuwa zaznaczone naruszenie"
+
+msgid "Allow Routing Collisions"
+msgstr "Zezwól na kolizje przy trasowaniu"
+
+msgid "Temporarily switch the router to highlight-collisions mode with DRC violations allowed, so tracks and vias may be placed over obstacles. Toggle again to restore the previous router mode."
+msgstr "Tymczasowo przełącz trasowanie w tryb podświetlania kolizji z dozwolonymi naruszeniami DRC, aby ścieżki i przelotki można było umieszczać na przeszkodach. Przełącz ponownie, aby przywrócić poprzedni tryb trasowania."
+
+msgid "Optimize Selected Track(s)"
+msgstr "Optymalizuj zaznaczone ścieżki"
+
+msgid "Simplify selected routed track(s)."
+msgstr "Uprość zaznaczone poprowadzone ścieżki."
+
+#, c-format
+msgid "Delete zone '%s'?"
+msgstr "Usunąć strefę '%s'?"
+
+msgid "This zone is locked."
+msgstr "Ta strefa jest zablokowana."
+
+msgid "Delete selected zone"
+msgstr "Usuń zaznaczoną strefę"
